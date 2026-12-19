@@ -171,7 +171,7 @@ internal sealed class SettingsWindow : Window, IDisposable
     private void Visibility()
     {
         Section("Contenu");
-        Toggle("Afficher l'heure", "L'heure du dernier regard, à gauche, à l'opposé du nom.", Cfg.ShowTime, v => Cfg.ShowTime = v);
+        Toggle("Afficher l'heure", "L'heure du dernier regard, à droite, à l'opposé du nom.", Cfg.ShowTime, v => Cfg.ShowTime = v);
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Lignes affichées au maximum");
         var rows = Math.Clamp(Cfg.MaxRows, 1, 60);

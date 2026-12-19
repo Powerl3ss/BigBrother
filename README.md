@@ -23,7 +23,7 @@ L'idée est celle de PeepingTom, en plus simple et en plus léger.
 ## Le HUD
 
 - **Une ligne par joueur.** Celui qui vient de te cibler passe tout en haut, en blanc. Quand il ne te cible plus, il reste dans la liste, grisé, sous ceux qui te ciblent encore : l'historique est gardé jusqu'à la déconnexion.
-- **Heure du regard** à gauche, à l'opposé du nom, aligné à droite.
+- **Heure du regard** à droite, à l'opposé du nom, aligné à gauche.
 - **Clic sur une ligne** : le joueur devient ta cible, s'il est encore dans les parages. La ligne de ta cible actuelle est teintée de la couleur d'accent.
 - **Pastille** verte pour un ami, bleue pour un membre du groupe ou de l'alliance.
 - **En-tête** : il sert de poignée. Punaise pour verrouiller, chevron pour replier (l'en-tête affiche alors le nombre de regards), œil barré pour masquer, roue pour les réglages.

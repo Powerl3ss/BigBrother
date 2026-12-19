@@ -319,27 +319,27 @@ internal sealed class HudWindow : Window, IDisposable
             var left = Inner;
             var right = width - Inner;
 
-            // Heure du regard à gauche.
+            // Heure du regard à droite.
             if (Cfg.ShowTime)
             {
-                Text(drawList, origin + new Vector2(left - InkLeft(w.Time), textY), minor, w.Time, outline);
-                left += ImGui.CalcTextSize(w.Time).X + gap;
+                var timeW = ImGui.CalcTextSize(w.Time).X;
+                Text(drawList, origin + new Vector2(right - timeW, textY), minor, w.Time, outline);
+                right -= timeW + gap;
             }
 
-            // Nom aligné à droite, à l'opposé de l'heure, précédé de sa pastille.
-            var r = MathF.Round(3f * S);
-            var dotW = w.Friend || w.Party ? r * 2f + 7f * S : 0f;
-            var name = Fit(w.Name, MathF.Max(20f * S, right - left - dotW));
-            var x = MathF.Round(right - ImGui.CalcTextSize(name).X);
-            Text(drawList, origin + new Vector2(x, textY), nameColor, name, outline);
-
-            // Pastille : verte pour un ami, bleue pour le groupe ou l'alliance.
-            if (dotW > 0f)
+            // Pastille à gauche : verte pour un ami, bleue pour le groupe ou l'alliance.
+            if (w.Friend || w.Party)
             {
+                var r = MathF.Round(3f * S);
                 var dot = w.Friend ? Success : Accent;
                 if (!on) dot = dot with { W = 0.45f };
-                drawList.AddCircleFilled(origin + new Vector2(x - 7f * S - r, y + rowH / 2f + Bias), r, Col(dot), 12);
+                drawList.AddCircleFilled(origin + new Vector2(left + r, y + rowH / 2f + Bias), r, Col(dot), 12);
+                left += r * 2f + 7f * S;
             }
+
+            // Nom aligné à gauche, à l'opposé de l'heure.
+            var name = Fit(w.Name, MathF.Max(20f * S, right - left));
+            Text(drawList, origin + new Vector2(left - InkLeft(name), textY), nameColor, name, outline);
 
             y += rowH;
         }
