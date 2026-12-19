@@ -176,16 +176,15 @@ internal sealed class HudWindow : Window, IDisposable
         var buttonY = MathF.Round(axis - button / 2f);
         var x = MathF.Round(width - Edge - IconInkWidth(FontAwesomeIcon.Cog, iconPx) / 2f - button / 2f);
         ImGui.SetCursorPos(new Vector2(x, buttonY));
-        if (IconButton("##reglages", FontAwesomeIcon.Cog, button, Accent, tip: "Ouvrir les réglages", brightIdle: Cfg.TextOutline, px: iconPx))
+        if (IconButton("##reglages", FontAwesomeIcon.Cog, button, Accent, brightIdle: Cfg.TextOutline, px: iconPx))
             plugin.ToggleSettings();
         x -= button + buttonGap;
         ImGui.SetCursorPos(new Vector2(x, buttonY));
-        if (IconButton("##masquer", FontAwesomeIcon.EyeSlash, button, Accent, tip: "Masquer le HUD (/bigbrother)", brightIdle: Cfg.TextOutline, px: iconPx))
+        if (IconButton("##masquer", FontAwesomeIcon.EyeSlash, button, Accent, brightIdle: Cfg.TextOutline, px: iconPx))
             plugin.ToggleHud();
         x -= button + buttonGap;
         ImGui.SetCursorPos(new Vector2(x, buttonY));
-        if (IconButton("##verrou", FontAwesomeIcon.Thumbtack, button, Accent, Cfg.HudLocked,
-                       Cfg.HudLocked ? "Déverrouiller la position" : "Verrouiller la position", brightIdle: Cfg.TextOutline, px: iconPx))
+        if (IconButton("##verrou", FontAwesomeIcon.Thumbtack, button, Accent, Cfg.HudLocked, brightIdle: Cfg.TextOutline, px: iconPx))
         {
             Cfg.HudLocked = !Cfg.HudLocked;
             plugin.Save();
@@ -193,7 +192,7 @@ internal sealed class HudWindow : Window, IDisposable
         x -= button + buttonGap;
         ImGui.SetCursorPos(new Vector2(x, buttonY));
         if (IconButton("##repli", Cfg.HudCollapsed ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronUp, button, Accent,
-                       tip: Cfg.HudCollapsed ? "Déplier" : "Replier", brightIdle: Cfg.TextOutline, px: iconPx))
+                       brightIdle: Cfg.TextOutline, px: iconPx))
         {
             Cfg.HudCollapsed = !Cfg.HudCollapsed;
             plugin.Save();
