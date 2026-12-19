@@ -3,7 +3,7 @@
     "Author": "Powerl3ss",
     "Name": "BigBrother",
     "InternalName": "BigBrother",
-    "AssemblyVersion": "0.2.4.0",
+    "AssemblyVersion": "0.2.5.0",
     "Description": "/bigbrother affiche ou masque le HUD, /bigbrother config ouvre les réglages. Liste des joueurs qui ciblent ton personnage, avec l'heure du regard, et l'historique de ceux qui ne te ciblent plus ; un clic sur un nom cible ce joueur. Son et message dans le chat en option. Lecture directe de la mémoire du jeu, quelques fois par seconde, sans allocation tant que rien ne change.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Powerl3ss/BigBrother",
@@ -28,6 +28,6 @@
     "IconUrl": "https://raw.githubusercontent.com/Powerl3ss/BigBrother/main/BigBrother/images/icon.png",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": 1797721487
+    "LastUpdate": 1797722725
   }
 ]
