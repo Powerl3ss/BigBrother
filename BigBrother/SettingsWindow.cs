@@ -106,7 +106,7 @@ internal sealed class SettingsWindow : Window, IDisposable
 
     private void Alerts()
     {
-        var count = plugin.Scanner.List.Count;
+        var count = plugin.Scanner.ActiveCount;
         Section("En ce moment");
         ImGui.TextColored(count > 0 ? Accent : TextDim, count switch
         {
@@ -172,15 +172,30 @@ internal sealed class SettingsWindow : Window, IDisposable
     {
         Section("Contenu");
         Toggle("Afficher le monde d'origine", "Seulement pour les joueurs d'un autre monde.", Cfg.ShowWorld, v => Cfg.ShowWorld = v);
-        Toggle("Afficher la durée", "Depuis combien de temps chaque joueur cible le personnage.", Cfg.ShowDuration, v => Cfg.ShowDuration = v);
+        Toggle("Afficher l'heure", "L'heure du dernier regard, à gauche, à l'opposé du nom.", Cfg.ShowTime, v => Cfg.ShowTime = v);
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Lignes affichées au maximum");
-        var rows = Math.Clamp(Cfg.MaxRows, 1, 40);
+        var rows = Math.Clamp(Cfg.MaxRows, 1, 60);
         ImGui.SetNextItemWidth(-1);
-        if (ImGui.SliderInt("##lignes", ref rows, 1, 40))
+        if (ImGui.SliderInt("##lignes", ref rows, 1, 60))
             Cfg.MaxRows = rows;
         if (ImGui.IsItemDeactivatedAfterEdit())
             plugin.Save();
+
+        Section("Historique");
+        Toggle("Garder les anciens regards", "Ceux qui ne ciblent plus le personnage restent grisés sous les autres, jusqu'à la déconnexion.",
+               Cfg.KeepHistory, v =>
+               {
+                   Cfg.KeepHistory = v;
+                   if (!v) plugin.Scanner.ClearHistory();
+               });
+        var past = plugin.Scanner.List.Count - plugin.Scanner.ActiveCount;
+        using (ImRaii.Disabled(past == 0))
+            if (Button("##vider", "Vider l'historique", Accent))
+                plugin.Scanner.ClearHistory();
+        ImGui.SameLine();
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextDisabled(past switch { 0 => "Historique vide.", 1 => "1 ancien regard.", _ => $"{past} anciens regards." });
 
         Section("Masquer le HUD");
         Toggle("Sans regard", "Le HUD n'apparaît que lorsque quelqu'un cible le personnage.", Cfg.HideWhenEmpty, v => Cfg.HideWhenEmpty = v);
@@ -223,7 +238,7 @@ internal sealed class SettingsWindow : Window, IDisposable
             Cfg.HudBorder = d.HudBorder;
             Cfg.AccentColor = d.AccentColor;
             Cfg.ShowWorld = d.ShowWorld;
-            Cfg.ShowDuration = d.ShowDuration;
+            Cfg.ShowTime = d.ShowTime;
             Cfg.MaxRows = d.MaxRows;
             plugin.Save();
         }

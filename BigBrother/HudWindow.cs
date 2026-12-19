@@ -62,7 +62,7 @@ internal sealed class HudWindow : Window, IDisposable
         if (!Cfg.HudVisible || !Plugin.ClientState.IsLoggedIn || Plugin.HiddenByGame) return false;
         if (Cfg.HideInCombat && Plugin.InCombat) return false;
         if (Cfg.HideInDuty && Plugin.InDuty) return false;
-        return !Cfg.HideWhenEmpty || plugin.Scanner.List.Count > 0;
+        return !Cfg.HideWhenEmpty || plugin.Scanner.ActiveCount > 0;
     }
 
     public override void PreDraw()
@@ -141,7 +141,7 @@ internal sealed class HudWindow : Window, IDisposable
         var handle = Font();
         using (handle != null ? handle.Push() : null)
         {
-            var y = DrawHeader(watchers.Count);
+            var y = DrawHeader(plugin.Scanner.ActiveCount);
             if (!Cfg.HudCollapsed)
                 y = DrawBody(y);
             else
@@ -267,25 +267,35 @@ internal sealed class HudWindow : Window, IDisposable
             return y + Edge;
         }
 
-        var now = Environment.TickCount64;
         var target = WatcherScanner.CurrentTarget();
+        var active = plugin.Scanner.ActiveCount;
         var rowH = MathF.Round(lineH + 8f * S);
         var rowX = Edge + MathF.Round(3f * S);
         var rowW = width - rowX * 2f;
-        var max = Math.Clamp(Cfg.MaxRows, 1, 40);
+        var max = Math.Clamp(Cfg.MaxRows, 1, 60);
         var shown = Math.Min(watchers.Count, max);
         var clickable = !(Cfg.HudLocked && Cfg.HudClickThrough);
+        var gap = 10f * S;
 
         for (var i = 0; i < shown; i++)
         {
             var w = watchers[i];
+
+            // Un fin trait entre ceux qui regardent et l'historique.
+            if (i == active && i > 0)
+            {
+                var lineY = MathF.Round(origin.Y + y + 2f * S);
+                drawList.AddLine(new Vector2(origin.X + Inner, lineY), new Vector2(origin.X + width - Inner, lineY), Col(Line), 1f);
+                y += MathF.Round(5f * S);
+            }
+
             var min = origin + new Vector2(rowX, y);
             var rowMax = min + new Vector2(rowW, rowH);
             var hovered = false;
             if (clickable)
             {
                 ImGui.SetCursorPos(new Vector2(rowX, y));
-                ImGui.PushID((int)w.EntityId);
+                ImGui.PushID(i);
                 if (ImGui.InvisibleButton("##ligne", new Vector2(rowW, rowH)))
                     WatcherScanner.TargetPlayer(w.EntityId);
                 hovered = ImGui.IsItemHovered();
@@ -298,39 +308,43 @@ internal sealed class HudWindow : Window, IDisposable
             else if (hovered)
                 drawList.AddRectFilled(min, rowMax, Col(Hover), 6f * S);
 
+            // Ceux qui regardent en blanc, l'historique grisé.
+            var on = w.Active;
+            var nameColor = targeted ? Vector4.Lerp(Accent, Vector4.One, 0.35f)
+                : on ? (hovered ? Vector4.One : TextMain)
+                : hovered ? Vector4.Lerp(TextDim, TextMain, 0.4f) : TextDim;
+            var minor = on ? Vector4.Lerp(TextDim, TextMain, 0.45f) : TextDim with { W = 0.75f };
+
             var textY = y + MathF.Round((rowH - lineH) / 2f);
             var left = Inner;
             var right = width - Inner;
 
-            // Durée à droite, en retrait.
-            if (Cfg.ShowDuration)
+            // Heure du regard à gauche.
+            if (Cfg.ShowTime)
             {
-                var duration = w.Duration(now);
-                var dw = ImGui.CalcTextSize(duration).X;
-                Text(drawList, origin + new Vector2(right - dw, textY), TextDim, duration, outline);
-                right -= dw + 10f * S;
+                Text(drawList, origin + new Vector2(left - InkLeft(w.Time), textY), minor, w.Time, outline);
+                left += ImGui.CalcTextSize(w.Time).X + gap;
             }
+
+            // Nom aligné à droite, à l'opposé de l'heure : pastille, nom, puis monde.
+            var r = MathF.Round(3f * S);
+            var dotW = w.Friend || w.Party ? r * 2f + 7f * S : 0f;
+            var world = Cfg.ShowWorld ? w.World : "";
+            var worldW = world.Length > 0 ? ImGui.CalcTextSize(world).X + 6f * S : 0f;
+            if (right - left - dotW - worldW < 40f * S) worldW = 0f; // trop étroit : le monde passe dans l'infobulle
+            var name = Fit(w.Name, MathF.Max(20f * S, right - left - dotW - worldW));
+            var nameW = ImGui.CalcTextSize(name).X;
+            var x = MathF.Round(right - worldW - nameW);
+            Text(drawList, origin + new Vector2(x, textY), nameColor, name, outline);
+            if (worldW > 0f)
+                Text(drawList, origin + new Vector2(x + nameW + 6f * S, textY), minor, world, outline);
 
             // Pastille : verte pour un ami, bleue pour le groupe ou l'alliance.
-            if (w.Friend || w.Party)
+            if (dotW > 0f)
             {
-                var r = MathF.Round(3f * S);
                 var dot = w.Friend ? Success : Accent;
-                drawList.AddCircleFilled(origin + new Vector2(left + r, y + rowH / 2f + Bias), r, Col(dot), 12);
-                left += r * 2f + 7f * S;
-            }
-
-            var nameColor = targeted ? Vector4.Lerp(Accent, Vector4.One, 0.35f) : hovered ? Vector4.One : TextMain;
-            var name = Fit(w.Name, MathF.Max(20f * S, right - left));
-            Text(drawList, origin + new Vector2(left - InkLeft(name), textY), nameColor, name, outline);
-            if (Cfg.ShowWorld && w.World.Length > 0)
-            {
-                var worldX = left + ImGui.CalcTextSize(name).X + 6f * S;
-                if (right - worldX > 24f * S)
-                {
-                    var world = Fit(w.World, right - worldX);
-                    Text(drawList, origin + new Vector2(worldX, textY), TextDim, world, outline);
-                }
+                if (!on) dot = dot with { W = 0.45f };
+                drawList.AddCircleFilled(origin + new Vector2(x - 7f * S - r, y + rowH / 2f + Bias), r, Col(dot), 12);
             }
 
             if (hovered)
@@ -338,10 +352,12 @@ internal sealed class HudWindow : Window, IDisposable
                 using (Tip.Begin())
                 {
                     Tip.Title(w.World.Length > 0 ? $"{w.Name} · {w.World}" : w.Name);
+                    Tip.Note(on ? $"Regarde depuis {w.Time}" : $"A regardé à {w.Time}");
                     if (w.Friend) Tip.Note("Ami");
                     else if (w.Party) Tip.Note("Groupe ou alliance");
                     if (targeted) Tip.Note("Ciblé");
-                    else Tip.Hint("Clic : cibler");
+                    else if (on || WatcherScanner.IsNearby(w.EntityId)) Tip.Hint("Clic : cibler");
+                    else Tip.Note("Hors de portée");
                 }
             }
             y += rowH;

@@ -8,33 +8,24 @@ using LuminaWorld = Lumina.Excel.Sheets.World;
 
 namespace BigBrother;
 
-/// <summary>Un joueur qui cible le personnage. Créé une seule fois, à son arrivée dans la liste.</summary>
+/// <summary>
+/// Un joueur qui cible ou a ciblé le personnage. Créé une seule fois, la première fois qu'il le cible,
+/// puis gardé dans l'historique de la session.
+/// </summary>
 internal sealed class Watcher
 {
     internal uint EntityId;
     internal string Name = "";
+    internal ushort HomeWorld;
     /// <summary>Monde d'origine, vide quand c'est le même que celui du personnage.</summary>
     internal string World = "";
-    internal long Since;
     internal bool Party;
     internal bool Friend;
+    /// <summary>Cible le personnage en ce moment.</summary>
+    internal bool Active;
     internal int Pass;
-
-    // Durée affichée : la chaîne n'est refaite que lorsque le chiffre change.
-    private long shownStep = -1;
-    private string shown = "";
-
-    internal string Duration(long now)
-    {
-        var seconds = Math.Max(0L, (now - Since) / 1000L);
-        var step = seconds < 60 ? seconds : 1000 + seconds / 60;
-        if (step != shownStep)
-        {
-            shownStep = step;
-            shown = seconds < 60 ? $"{seconds} s" : seconds < 3600 ? $"{seconds / 60} min" : $"{seconds / 3600} h";
-        }
-        return shown;
-    }
+    /// <summary>Heure du dernier regard, au format 23:24, écrite une fois par regard.</summary>
+    internal string Time = "";
 }
 
 /// <summary>
@@ -46,18 +37,33 @@ internal sealed unsafe class WatcherScanner
 {
     private const long Interval = 100;
     private const long AlertCooldown = 30_000; // pas de nouvelle alerte pour la même personne avant 30 s
+    private const int HistoryLimit = 60;
 
     private readonly Plugin plugin;
-    private readonly List<Watcher> list = new(8);
+    private readonly List<Watcher> list = new(16);
     private readonly Dictionary<ushort, string> worlds = new();
     private readonly Dictionary<uint, long> alerted = new();
     private long next;
     private int pass;
+    private int active;
+    private uint me;
 
     internal WatcherScanner(Plugin plugin) => this.plugin = plugin;
 
-    /// <summary>Les joueurs qui ciblent le personnage, dans l'ordre d'arrivée : une ligne ne bouge pas sous la souris.</summary>
+    /// <summary>
+    /// Ceux qui ciblent le personnage en haut, du plus récent au plus ancien, puis ceux qui l'ont ciblé,
+    /// du dernier parti au plus ancien.
+    /// </summary>
     internal List<Watcher> List => list;
+
+    /// <summary>Nombre de joueurs qui ciblent le personnage en ce moment : les premiers de la liste.</summary>
+    internal int ActiveCount => active;
+
+    internal void Clear()
+    {
+        list.Clear();
+        active = 0;
+    }
 
     internal void Update()
     {
@@ -68,12 +74,21 @@ internal sealed unsafe class WatcherScanner
         var local = (Character*)Control.GetLocalPlayer();
         if (local == null || Plugin.HiddenByGame)
         {
-            list.Clear();
+            // Chargement ou cinématique : plus personne ne regarde, l'historique reste.
+            pass++;
+            Retire();
             return;
         }
 
+        // Un autre personnage : son historique repart de zéro.
+        var id = local->GameObject.EntityId;
+        if (id != me)
+        {
+            me = id;
+            Clear();
+        }
+
         var cfg = plugin.Config;
-        var me = local->GameObject.EntityId;
         var myWorld = local->HomeWorld;
         var manager = CharacterManager.Instance();
         if (manager == null) return;
@@ -91,18 +106,32 @@ internal sealed unsafe class WatcherScanner
             var party = c->IsPartyMember || c->IsAllianceMember;
             if (party && cfg.IgnoreParty) continue;
 
-            var id = c->GameObject.EntityId;
-            var watcher = Find(id);
+            var entity = c->GameObject.EntityId;
+            var watcher = FindActive(entity);
             if (watcher == null)
             {
-                watcher = new Watcher
+                // Nouveau regard : la personne passe en tête, qu'elle soit déjà dans l'historique ou non.
+                var name = c->GameObject.NameString;
+                var index = FindByName(name, c->HomeWorld);
+                if (index >= 0)
                 {
-                    EntityId = id,
-                    Name = c->GameObject.NameString,
-                    World = c->HomeWorld != myWorld ? WorldName(c->HomeWorld) : "",
-                    Since = now,
-                };
-                list.Add(watcher);
+                    watcher = list[index];
+                    list.RemoveAt(index);
+                }
+                else
+                {
+                    watcher = new Watcher
+                    {
+                        Name = name,
+                        HomeWorld = c->HomeWorld,
+                        World = c->HomeWorld != myWorld ? WorldName(c->HomeWorld) : "",
+                    };
+                }
+                watcher.EntityId = entity;
+                watcher.Active = true;
+                watcher.Time = DateTime.Now.ToString("HH:mm");
+                list.Insert(0, watcher);
+                active++;
                 Alert(watcher, now);
             }
             watcher.Party = party;
@@ -110,18 +139,50 @@ internal sealed unsafe class WatcherScanner
             watcher.Pass = pass;
         }
 
-        // Ceux qui ne ciblent plus le personnage, ou qui sont partis, quittent la liste.
-        for (var i = list.Count - 1; i >= 0; i--)
-            if (list[i].Pass != pass)
-                list.RemoveAt(i);
+        Retire();
     }
 
-    private Watcher? Find(uint id)
+    /// <summary>
+    /// Ceux qui ne ciblent plus le personnage passent grisés en tête de l'historique, juste sous ceux qui le ciblent.
+    /// </summary>
+    private void Retire()
     {
-        for (var i = 0; i < list.Count; i++)
+        for (var i = active - 1; i >= 0; i--)
+        {
+            var w = list[i];
+            if (w.Pass == pass) continue;
+            w.Active = false;
+            list.RemoveAt(i);
+            active--;
+            if (plugin.Config.KeepHistory)
+                list.Insert(active, w);
+        }
+
+        while (list.Count > HistoryLimit)
+            list.RemoveAt(list.Count - 1);
+    }
+
+    /// <summary>Retire l'historique et ne garde que ceux qui ciblent le personnage en ce moment.</summary>
+    internal void ClearHistory()
+    {
+        if (list.Count > active)
+            list.RemoveRange(active, list.Count - active);
+    }
+
+    private Watcher? FindActive(uint id)
+    {
+        for (var i = 0; i < active; i++)
             if (list[i].EntityId == id)
                 return list[i];
         return null;
+    }
+
+    private int FindByName(string name, ushort world)
+    {
+        for (var i = active; i < list.Count; i++)
+            if (list[i].HomeWorld == world && list[i].Name == name)
+                return i;
+        return -1;
     }
 
     private string WorldName(ushort id)
@@ -160,6 +221,13 @@ internal sealed unsafe class WatcherScanner
         if (chara == null) return false;
         system->SetHardTarget((GameObject*)chara);
         return true;
+    }
+
+    /// <summary>Le joueur est-il encore dans les parages ?</summary>
+    internal static bool IsNearby(uint entityId)
+    {
+        var manager = CharacterManager.Instance();
+        return manager != null && manager->LookupBattleCharaByEntityId(entityId) != null;
     }
 
     /// <summary>Identifiant d'entité de la cible actuelle, 0 sans cible.</summary>

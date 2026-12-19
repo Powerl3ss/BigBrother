@@ -31,8 +31,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool HideInCombat { get; set; }
     public bool HideInDuty { get; set; }
     public bool ShowWorld { get; set; } = true;
-    public bool ShowDuration { get; set; } = true;
-    public int MaxRows { get; set; } = 8;
+    public bool ShowTime { get; set; } = true;
+    public bool KeepHistory { get; set; } = true;
+    public int MaxRows { get; set; } = 10;
     public float HudOpacity { get; set; } = 0.78f;
     public float FontSize { get; set; } = 16f;
     public bool TextOutline { get; set; } = true;

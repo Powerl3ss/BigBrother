@@ -22,20 +22,20 @@ L'idée est celle de PeepingTom, en plus simple et en plus léger.
 
 ## Le HUD
 
-- **Une ligne par joueur**, dans l'ordre d'arrivée : les lignes ne bougent pas sous la souris.
-- **Clic sur une ligne** : le joueur devient ta cible. La ligne de ta cible actuelle est teintée de la couleur d'accent.
-- **Monde d'origine** en retrait, seulement pour les joueurs d'un autre monde.
-- **Durée** à droite : depuis combien de temps le joueur te cible.
+- **Une ligne par joueur.** Celui qui vient de te cibler passe tout en haut, en blanc. Quand il ne te cible plus, il reste dans la liste, grisé, sous ceux qui te ciblent encore : l'historique est gardé jusqu'à la déconnexion.
+- **Heure du regard** à gauche, à l'opposé du nom, aligné à droite.
+- **Clic sur une ligne** : le joueur devient ta cible, s'il est encore dans les parages. La ligne de ta cible actuelle est teintée de la couleur d'accent.
+- **Monde d'origine** en retrait après le nom, seulement pour les joueurs d'un autre monde.
 - **Pastille** verte pour un ami, bleue pour un membre du groupe ou de l'alliance.
 - **En-tête** : il sert de poignée. Punaise pour verrouiller, chevron pour replier (l'en-tête affiche alors le nombre de regards), œil barré pour masquer, roue pour les réglages.
 
-Options : son (`<se.1>` à `<se.16>`) ou message dans le chat à chaque nouveau regard, sans alerte en combat ou en instance, groupe et alliance ignorés, masquage sans regard, en combat ou en instance, nombre de lignes, taille du texte, opacité, contours et couleur d'accent.
+Options : son (`<se.1>` à `<se.16>`) ou message dans le chat à chaque nouveau regard, sans alerte en combat ou en instance, groupe et alliance ignorés, historique activable et à vider, masquage sans regard, en combat ou en instance, nombre de lignes, taille du texte, opacité, contours et couleur d'accent.
 
 ## Performances
 
 - Lecture directe de la table des personnages du jeu : les 100 emplacements réservés aux joueurs, sans créer d'objets Dalamud et sans LINQ.
 - Un passage toutes les 100 ms, ce qui paraît instantané ; rien n'est fait entre deux passages.
-- Aucune allocation tant que la liste ne change pas : le nom et le monde d'un joueur sont lus une seule fois, à son arrivée ; les noms de mondes sont mis en cache ; la durée affichée n'est recalculée que lorsque son chiffre change.
+- Aucune allocation tant que la liste ne change pas : le nom et le monde d'un joueur sont lus une seule fois, à son premier regard ; l'heure est écrite une fois par regard ; les noms de mondes sont mis en cache.
 - Le HUD ne dessine rien quand il est masqué, replié n'affiche que l'en-tête, et la liste est bornée à un nombre de lignes réglable.
 
 ## Développement
