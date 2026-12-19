@@ -326,18 +326,12 @@ internal sealed class HudWindow : Window, IDisposable
                 left += ImGui.CalcTextSize(w.Time).X + gap;
             }
 
-            // Nom aligné à droite, à l'opposé de l'heure : pastille, nom, puis monde.
+            // Nom aligné à droite, à l'opposé de l'heure, précédé de sa pastille.
             var r = MathF.Round(3f * S);
             var dotW = w.Friend || w.Party ? r * 2f + 7f * S : 0f;
-            var world = Cfg.ShowWorld ? w.World : "";
-            var worldW = world.Length > 0 ? ImGui.CalcTextSize(world).X + 6f * S : 0f;
-            if (right - left - dotW - worldW < 40f * S) worldW = 0f; // trop étroit : le monde passe dans l'infobulle
-            var name = Fit(w.Name, MathF.Max(20f * S, right - left - dotW - worldW));
-            var nameW = ImGui.CalcTextSize(name).X;
-            var x = MathF.Round(right - worldW - nameW);
+            var name = Fit(w.Name, MathF.Max(20f * S, right - left - dotW));
+            var x = MathF.Round(right - ImGui.CalcTextSize(name).X);
             Text(drawList, origin + new Vector2(x, textY), nameColor, name, outline);
-            if (worldW > 0f)
-                Text(drawList, origin + new Vector2(x + nameW + 6f * S, textY), minor, world, outline);
 
             // Pastille : verte pour un ami, bleue pour le groupe ou l'alliance.
             if (dotW > 0f)
@@ -347,19 +341,6 @@ internal sealed class HudWindow : Window, IDisposable
                 drawList.AddCircleFilled(origin + new Vector2(x - 7f * S - r, y + rowH / 2f + Bias), r, Col(dot), 12);
             }
 
-            if (hovered)
-            {
-                using (Tip.Begin())
-                {
-                    Tip.Title(w.World.Length > 0 ? $"{w.Name} · {w.World}" : w.Name);
-                    Tip.Note(on ? $"Regarde depuis {w.Time}" : $"A regardé à {w.Time}");
-                    if (w.Friend) Tip.Note("Ami");
-                    else if (w.Party) Tip.Note("Groupe ou alliance");
-                    if (targeted) Tip.Note("Ciblé");
-                    else if (on || WatcherScanner.IsNearby(w.EntityId)) Tip.Hint("Clic : cibler");
-                    else Tip.Note("Hors de portée");
-                }
-            }
             y += rowH;
         }
 

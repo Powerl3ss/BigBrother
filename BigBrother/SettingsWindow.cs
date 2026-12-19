@@ -171,7 +171,6 @@ internal sealed class SettingsWindow : Window, IDisposable
     private void Visibility()
     {
         Section("Contenu");
-        Toggle("Afficher le monde d'origine", "Seulement pour les joueurs d'un autre monde.", Cfg.ShowWorld, v => Cfg.ShowWorld = v);
         Toggle("Afficher l'heure", "L'heure du dernier regard, à gauche, à l'opposé du nom.", Cfg.ShowTime, v => Cfg.ShowTime = v);
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Lignes affichées au maximum");
@@ -237,7 +236,6 @@ internal sealed class SettingsWindow : Window, IDisposable
             Cfg.OutlineStrength = d.OutlineStrength;
             Cfg.HudBorder = d.HudBorder;
             Cfg.AccentColor = d.AccentColor;
-            Cfg.ShowWorld = d.ShowWorld;
             Cfg.ShowTime = d.ShowTime;
             Cfg.MaxRows = d.MaxRows;
             plugin.Save();

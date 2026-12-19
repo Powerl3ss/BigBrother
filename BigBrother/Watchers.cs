@@ -4,7 +4,6 @@ using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using FFXIVClientStructs.FFXIV.Client.UI;
-using LuminaWorld = Lumina.Excel.Sheets.World;
 
 namespace BigBrother;
 
@@ -16,9 +15,8 @@ internal sealed class Watcher
 {
     internal uint EntityId;
     internal string Name = "";
+    /// <summary>Monde d'origine : sert seulement à reconnaître la personne dans l'historique.</summary>
     internal ushort HomeWorld;
-    /// <summary>Monde d'origine, vide quand c'est le même que celui du personnage.</summary>
-    internal string World = "";
     internal bool Party;
     internal bool Friend;
     /// <summary>Cible le personnage en ce moment.</summary>
@@ -41,7 +39,6 @@ internal sealed unsafe class WatcherScanner
 
     private readonly Plugin plugin;
     private readonly List<Watcher> list = new(16);
-    private readonly Dictionary<ushort, string> worlds = new();
     private readonly Dictionary<uint, long> alerted = new();
     private long next;
     private int pass;
@@ -89,7 +86,6 @@ internal sealed unsafe class WatcherScanner
         }
 
         var cfg = plugin.Config;
-        var myWorld = local->HomeWorld;
         var manager = CharacterManager.Instance();
         if (manager == null) return;
 
@@ -124,7 +120,6 @@ internal sealed unsafe class WatcherScanner
                     {
                         Name = name,
                         HomeWorld = c->HomeWorld,
-                        World = c->HomeWorld != myWorld ? WorldName(c->HomeWorld) : "",
                     };
                 }
                 watcher.EntityId = entity;
@@ -185,14 +180,6 @@ internal sealed unsafe class WatcherScanner
         return -1;
     }
 
-    private string WorldName(ushort id)
-    {
-        if (worlds.TryGetValue(id, out var name)) return name;
-        name = Plugin.Data.GetExcelSheet<LuminaWorld>().GetRowOrDefault(id)?.Name.ExtractText() ?? "";
-        worlds[id] = name;
-        return name;
-    }
-
     private void Alert(Watcher watcher, long now)
     {
         var cfg = plugin.Config;
@@ -205,7 +192,7 @@ internal sealed unsafe class WatcherScanner
         if (cfg.AlertSound)
             PlaySound(cfg.AlertSoundId);
         if (cfg.AlertChat)
-            Plugin.Chat.Print(watcher.World.Length > 0 ? $"{watcher.Name} ({watcher.World}) te regarde." : $"{watcher.Name} te regarde.", "BigBrother");
+            Plugin.Chat.Print($"{watcher.Name} te regarde.", "BigBrother");
     }
 
     /// <summary>Un des 16 sons du chat, ceux des macros &lt;se.1&gt; à &lt;se.16&gt;.</summary>
@@ -221,13 +208,6 @@ internal sealed unsafe class WatcherScanner
         if (chara == null) return false;
         system->SetHardTarget((GameObject*)chara);
         return true;
-    }
-
-    /// <summary>Le joueur est-il encore dans les parages ?</summary>
-    internal static bool IsNearby(uint entityId)
-    {
-        var manager = CharacterManager.Instance();
-        return manager != null && manager->LookupBattleCharaByEntityId(entityId) != null;
     }
 
     /// <summary>Identifiant d'entité de la cible actuelle, 0 sans cible.</summary>

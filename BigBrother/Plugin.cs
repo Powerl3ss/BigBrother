@@ -30,7 +30,6 @@ public sealed class Configuration : IPluginConfiguration
     public bool HideWhenEmpty { get; set; }
     public bool HideInCombat { get; set; }
     public bool HideInDuty { get; set; }
-    public bool ShowWorld { get; set; } = true;
     public bool ShowTime { get; set; } = true;
     public bool KeepHistory { get; set; } = true;
     public int MaxRows { get; set; } = 10;
@@ -50,7 +49,6 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static ICondition Condition { get; private set; } = null!;
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IChatGui Chat { get; private set; } = null!;
-    [PluginService] internal static IDataManager Data { get; private set; } = null!;
 
     private const string Command = "/bigbrother";
 
