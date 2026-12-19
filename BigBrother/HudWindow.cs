@@ -260,7 +260,7 @@ internal sealed class HudWindow : Window, IDisposable
             var iconW = IconInkWidth(FontAwesomeIcon.Eye, iconPx);
             DrawIcon(drawList, FontAwesomeIcon.Eye, origin + new Vector2(Inner + iconW / 2f, y + CapMiddle()), TextDim, iconPx);
             var messageX = Inner + iconW + 8f * S;
-            var message = Fit("Aucun regard pour le moment", width - messageX - Inner);
+            var message = Fit("Rien pour le moment", width - messageX - Inner);
             Text(drawList, origin + new Vector2(messageX - InkLeft(message), y), TextDim, message, outline);
             y += lineH + MathF.Round(4f * S) + pad;
             panelBottom = y;
