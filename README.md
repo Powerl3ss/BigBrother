@@ -29,7 +29,7 @@ L'idée est celle de PeepingTom, en plus simple et en plus léger.
 - **Pastille** verte pour un ami, bleue pour un membre du groupe ou de l'alliance.
 - **En-tête** : il sert de poignée. Punaise pour verrouiller, chevron pour replier (l'en-tête affiche alors le nombre de regards), œil barré pour masquer, roue pour les réglages.
 
-Options : son (`<se.1>` à `<se.16>`) ou message dans le chat à chaque nouveau regard, sans alerte en combat ou en instance, groupe et alliance ignorés, masquage sans regard, en combat ou en instance, nombre de lignes, taille du texte et des icônes, opacité, contours et couleur d'accent.
+Options : son (`<se.1>` à `<se.16>`) ou message dans le chat à chaque nouveau regard, sans alerte en combat ou en instance, groupe et alliance ignorés, masquage sans regard, en combat ou en instance, nombre de lignes, taille du texte, opacité, contours et couleur d'accent.
 
 ## Performances
 
