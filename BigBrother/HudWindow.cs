@@ -155,13 +155,16 @@ internal sealed class HudWindow : Window, IDisposable
         var iconPx = MathF.Round(NativeIconPx() * IconScale * ImGui.GetFontSize() / 16f);
         var rule = Col(Tip.Rule);
 
-        var x = width - cell;
+        // Le contour du HUD occupe la première ligne et la dernière colonne de pixels : les cases commencent juste
+        // à l'intérieur, pour que chaque icône soit au centre exact de la case qu'on voit.
+        var b = Cfg.HudBorder ? 1f : 0f;
+        var x = width - b - cell;
         void Cell(string id, FontAwesomeIcon icon, bool active, Action action)
         {
-            ImGui.SetCursorPos(new Vector2(x, 0f));
+            ImGui.SetCursorPos(new Vector2(x, b));
             if (IconButton(id, icon, cell, Accent, active, brightIdle: Cfg.TextOutline, px: iconPx))
                 action();
-            drawList.AddRectFilled(origin + new Vector2(x - 1f, 0f), origin + new Vector2(x, cell), rule);
+            drawList.AddRectFilled(origin + new Vector2(x - 1f, b), origin + new Vector2(x, b + cell), rule);
             x -= cell + 1f;
         }
 
@@ -174,9 +177,9 @@ internal sealed class HudWindow : Window, IDisposable
         if (Cfg.HudCollapsed)
         {
             var right = origin.X + x + cell - U(10f);
-            var textY = origin.Y + MathF.Floor((cell - lineH) / 2f);
+            var textY = origin.Y + b + MathF.Floor((cell - lineH) / 2f);
             var axis = textY + CapMiddle();
-            drawList.PushClipRect(origin, new Vector2(right, origin.Y + cell), true);
+            drawList.PushClipRect(origin, new Vector2(right, origin.Y + b + cell), true);
             var eyePx = MathF.Round(ImGui.GetFontSize() * 0.85f);
             var eyeW = IconInkWidth(FontAwesomeIcon.Eye, eyePx);
             DrawIcon(drawList, FontAwesomeIcon.Eye, new Vector2(origin.X + Inner + eyeW / 2f, axis), count > 0 ? Tip.Amber : TextDim, eyePx);
@@ -187,10 +190,10 @@ internal sealed class HudWindow : Window, IDisposable
         }
         else
         {
-            drawList.AddRectFilled(origin + new Vector2(0f, cell), origin + new Vector2(width, cell + 1f), rule);
+            drawList.AddRectFilled(origin + new Vector2(0f, b + cell), origin + new Vector2(width, b + cell + 1f), rule);
         }
 
-        return cell + 1f;
+        return b + cell + 1f;
     }
 
     private string CountText(int count)
