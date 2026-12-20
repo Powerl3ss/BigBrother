@@ -64,7 +64,7 @@ public sealed class Plugin : IDalamudPlugin
         Config = Pi.GetPluginConfig() as Configuration ?? new();
         Scanner = new WatcherScanner(this);
         // Infobulles et menus au style commun de BetterChat, teintés de la couleur d'accent.
-        Tip.AccentProvider = () => Config.AccentColor;
+        Tip.Fonts.Init(Pi.UiBuilder.FontAtlas);
         hud = new HudWindow(this);
         settings = new SettingsWindow(this);
         windows.AddWindow(hud);
@@ -130,6 +130,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public void Dispose()
     {
+        Tip.Fonts.Dispose();
         Framework.Update -= Update;
         Pi.UiBuilder.Draw -= windows.Draw;
         Pi.UiBuilder.OpenMainUi -= ToggleHud;
