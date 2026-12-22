@@ -124,7 +124,7 @@ internal sealed class HudWindow : Window, IDisposable
         var handle = Font();
         using (handle != null ? handle.Push() : null)
         {
-            tools.Update();
+            tools.Update(Edge);
             var y = Cfg.HudCollapsed ? DrawSummary(plugin.Scanner.ActiveCount) : DrawBody(Edge) + Edge;
             measured = MathF.Ceiling(y / S);
             DrawTools();
@@ -153,7 +153,7 @@ internal sealed class HudWindow : Window, IDisposable
         var drawList = ImGui.GetWindowDrawList();
         var origin = ImGui.GetWindowPos();
         var width = ImGui.GetWindowSize().X;
-        var height = HudTools.Cell;
+        var height = HudTools.Bar;
         var reserve = tools.Reserve(Edge, Edge);
         var axis = Edge + MathF.Round(height / 2f);
         var eyePx = MathF.Round(ImGui.GetFontSize() * 0.85f);
@@ -187,22 +187,21 @@ internal sealed class HudWindow : Window, IDisposable
         var outline = Outline;
 
         var pad = U(6f);
-        y += pad;
-
         if (watchers.Count == 0)
         {
-            // Personne : une ligne discrète.
-            y += U(4f);
+            // Personne : une ligne discrète, à la hauteur du HUD replié.
+            var axis = y + MathF.Round(HudTools.Bar / 2f);
             var reserve = tools.Reserve(y, Edge);
             var iconPx = MathF.Round(ImGui.GetFontSize() * 0.85f);
             var iconW = IconInkWidth(FontAwesomeIcon.Eye, iconPx);
-            DrawIcon(drawList, FontAwesomeIcon.Eye, origin + new Vector2(Inner + iconW / 2f, y + CapMiddle()), TextDim, iconPx);
+            DrawIcon(drawList, FontAwesomeIcon.Eye, origin + new Vector2(Inner + iconW / 2f, axis), TextDim, iconPx);
             var messageX = Inner + iconW + U(8f);
             var message = Fit("Rien pour le moment", width - reserve - messageX - Inner);
-            Text(drawList, origin + new Vector2(messageX - InkLeft(message), y), TextDim, message, outline);
-            y += lineH + U(4f) + pad;
-            return y;
+            Text(drawList, origin + new Vector2(messageX - InkLeft(message), axis - CapMiddle()), TextDim, message, outline);
+            return y + HudTools.Bar;
         }
+
+        y += pad;
 
         var target = WatcherScanner.CurrentTarget();
         var active = plugin.Scanner.ActiveCount;
