@@ -11,8 +11,8 @@ using static BigBrother.Ui;
 namespace BigBrother;
 
 /// <summary>
-/// Les joueurs qui ciblent le personnage, au même style que les HUD de DailyToDo et Pomme : un en-tête qui sert de
-/// poignée, puis un panneau avec une ligne par joueur. Un clic sur une ligne cible ce joueur. La hauteur suit le
+/// Les joueurs qui ciblent le personnage, au même style que les HUD de DailyToDo et Pomme : une ligne par
+/// joueur, et des boutons qui n'apparaissent qu'au survol. Un clic sur une ligne cible ce joueur. La hauteur suit le
 /// contenu, la largeur se règle avec la poignée en bas à droite.
 /// </summary>
 internal sealed class HudWindow : Window, IDisposable
@@ -34,6 +34,7 @@ internal sealed class HudWindow : Window, IDisposable
 
     private float measured; // hauteur du contenu à l'image précédente, sans l'échelle de l'interface
     private bool resetPosition;
+    private readonly HudTools tools = new();
 
     // Textes qui ne changent qu'avec le nombre de joueurs : refaits seulement quand ce nombre change.
     private int countShown = -1;
@@ -69,6 +70,7 @@ internal sealed class HudWindow : Window, IDisposable
         var home = viewport.Pos + new Vector2(40f * S, viewport.Size.Y * 0.33f);
         ImGui.SetNextWindowPos(home, resetPosition ? ImGuiCond.Always : ImGuiCond.FirstUseEver);
         resetPosition = false;
+        tools.ApplyMove();
 
         Flags = BaseFlags;
         if (Cfg.HudLocked)
@@ -108,7 +110,7 @@ internal sealed class HudWindow : Window, IDisposable
     /// <summary>Inter normale à la taille choisie : le texte du HUD et de ses infobulles.</summary>
     private IFontHandle? Font() => Tip.Fonts.Get(true, MathF.Round(Math.Clamp(Cfg.FontSize, 12f, 26f)));
 
-    /// <summary>Taille des icônes de l'en-tête : 90 % de leur taille native, la même dans tous les plugins.</summary>
+    /// <summary>Taille des icônes des boutons du HUD : 90 % de leur taille native, la même dans tous les plugins.</summary>
     private const float IconScale = 0.9f;
 
     /// <summary>Intensité du contour du texte, réglée par le joueur comme dans BetterChat.</summary>
@@ -122,15 +124,12 @@ internal sealed class HudWindow : Window, IDisposable
 
     public override void Draw()
     {
-        var watchers = plugin.Scanner.List;
-
         var handle = Font();
         using (handle != null ? handle.Push() : null)
         {
-            var y = DrawHeader(plugin.Scanner.ActiveCount);
-            if (!Cfg.HudCollapsed)
-                y = DrawBody(y);
+            var y = Cfg.HudCollapsed ? DrawSummary(plugin.Scanner.ActiveCount) : DrawBody(Edge) + Edge;
             measured = MathF.Ceiling(y / S);
+            DrawTools();
         }
 
         // Dessins placés avec SetCursorPos : un élément final valide la mise en page pour ImGui.
@@ -138,62 +137,35 @@ internal sealed class HudWindow : Window, IDisposable
         ImGui.Dummy(Vector2.One);
     }
 
-    // ------------------------------------------------------------ En-tête
+    // ------------------------------------------------------------ Boutons et HUD replié
 
-    /// <summary>
-    /// En-tête : une rangée de cases carrées collées au bord droit, séparées par des filets verticaux, et un filet sous
-    /// toute la largeur. De droite à gauche : réglages, masquer, verrou (inversé quand il est mis), repli. Replié, il
-    /// donne le nombre de regards, avec un œil ambre quand il y en a ; l'espace libre sert à déplacer le HUD.
-    /// </summary>
-    private float DrawHeader(int count)
+    /// <summary>Les boutons du HUD, qui n'apparaissent qu'au survol.</summary>
+    private void DrawTools() =>
+        tools.Draw("##BigBrotherOutils", !Cfg.HudLocked, MathF.Round(NativeIconPx() * IconScale * ImGui.GetFontSize() / 16f),
+            (Cfg.HudCollapsed ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronUp, false,
+             () => { Cfg.HudCollapsed = !Cfg.HudCollapsed; plugin.Save(); }),
+            (FontAwesomeIcon.Thumbtack, Cfg.HudLocked, () => { Cfg.HudLocked = !Cfg.HudLocked; plugin.Save(); }),
+            (FontAwesomeIcon.EyeSlash, false, plugin.ToggleHud),
+            (FontAwesomeIcon.Cog, false, plugin.ToggleSettings));
+
+    /// <summary>Le contour du HUD occupe un pixel sur chaque bord : le contenu commence juste à l'intérieur.</summary>
+    private float Edge => Cfg.HudBorder ? 1f : 0f;
+
+    /// <summary>HUD replié : une seule ligne avec le nombre de regards, et un œil ambre quand il y en a.</summary>
+    private float DrawSummary(int count)
     {
         var drawList = ImGui.GetWindowDrawList();
         var origin = ImGui.GetWindowPos();
         var width = ImGui.GetWindowSize().X;
-        var lineH = ImGui.GetTextLineHeight();
-        var cell = MathF.Round(lineH + U(14f));
-        var iconPx = MathF.Round(NativeIconPx() * IconScale * ImGui.GetFontSize() / 16f);
-        var rule = Col(Tip.Rule);
-
-        // Le contour du HUD occupe la première ligne et la dernière colonne de pixels : les cases commencent juste
-        // à l'intérieur, pour que chaque icône soit au centre exact de la case qu'on voit.
-        var b = Cfg.HudBorder ? 1f : 0f;
-        var x = width - b - cell;
-        void Cell(string id, FontAwesomeIcon icon, bool active, Action action)
-        {
-            ImGui.SetCursorPos(new Vector2(x, b));
-            if (IconButton(id, icon, cell, Accent, active, brightIdle: Cfg.TextOutline, px: iconPx))
-                action();
-            drawList.AddRectFilled(origin + new Vector2(x - 1f, b), origin + new Vector2(x, b + cell), rule);
-            x -= cell + 1f;
-        }
-
-        Cell("##reglages", FontAwesomeIcon.Cog, false, plugin.ToggleSettings);
-        Cell("##masquer", FontAwesomeIcon.EyeSlash, false, plugin.ToggleHud);
-        Cell("##verrou", FontAwesomeIcon.Thumbtack, Cfg.HudLocked, () => { Cfg.HudLocked = !Cfg.HudLocked; plugin.Save(); });
-        Cell("##repli", Cfg.HudCollapsed ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronUp, false,
-             () => { Cfg.HudCollapsed = !Cfg.HudCollapsed; plugin.Save(); });
-
-        if (Cfg.HudCollapsed)
-        {
-            var right = origin.X + x + cell - U(10f);
-            var textY = origin.Y + b + MathF.Floor((cell - lineH) / 2f);
-            var axis = textY + CapMiddle();
-            drawList.PushClipRect(origin, new Vector2(right, origin.Y + b + cell), true);
-            var eyePx = MathF.Round(ImGui.GetFontSize() * 0.85f);
-            var eyeW = IconInkWidth(FontAwesomeIcon.Eye, eyePx);
-            DrawIcon(drawList, FontAwesomeIcon.Eye, new Vector2(origin.X + Inner + eyeW / 2f, axis), count > 0 ? Tip.Amber : TextDim, eyePx);
-            var textX = origin.X + Inner + eyeW + U(8f);
-            var text = Fit(CountText(count), MathF.Max(U(20f), right - textX));
-            Text(drawList, new Vector2(textX - InkLeft(text), textY), count > 0 ? TextMain : TextDim, text, Outline);
-            drawList.PopClipRect();
-        }
-        else
-        {
-            drawList.AddRectFilled(origin + new Vector2(0f, b + cell), origin + new Vector2(width, b + cell + 1f), rule);
-        }
-
-        return b + cell + 1f;
+        var height = MathF.Round(ImGui.GetTextLineHeight() + U(14f));
+        var axis = Edge + MathF.Round(height / 2f);
+        var eyePx = MathF.Round(ImGui.GetFontSize() * 0.85f);
+        var eyeW = IconInkWidth(FontAwesomeIcon.Eye, eyePx);
+        DrawIcon(drawList, FontAwesomeIcon.Eye, origin + new Vector2(Inner + eyeW / 2f, axis), count > 0 ? Tip.Amber : TextDim, eyePx);
+        var textX = Inner + eyeW + U(8f);
+        var text = Fit(CountText(count), MathF.Max(U(20f), width - textX - Inner));
+        Text(drawList, origin + new Vector2(textX - InkLeft(text), axis - CapMiddle()), count > 0 ? TextMain : TextDim, text, Outline);
+        return Edge * 2f + height;
     }
 
     private string CountText(int count)
