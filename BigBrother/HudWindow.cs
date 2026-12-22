@@ -35,6 +35,8 @@ internal sealed class HudWindow : Window, IDisposable
     private float measured; // hauteur du contenu à l'image précédente, sans l'échelle de l'interface
     private bool resetPosition;
     private readonly HudTools tools = new();
+    private float toolsY;
+    private float toolsCell;
 
     // Textes qui ne changent qu'avec le nombre de joueurs : refaits seulement quand ce nombre change.
     private int countShown = -1;
@@ -110,9 +112,6 @@ internal sealed class HudWindow : Window, IDisposable
     /// <summary>Inter normale à la taille choisie : le texte du HUD et de ses infobulles.</summary>
     private IFontHandle? Font() => Tip.Fonts.Get(true, MathF.Round(Math.Clamp(Cfg.FontSize, 12f, 26f)));
 
-    /// <summary>Taille des icônes des boutons du HUD : 90 % de leur taille native, la même dans tous les plugins.</summary>
-    private const float IconScale = 0.9f;
-
     /// <summary>Intensité du contour du texte, réglée par le joueur comme dans BetterChat.</summary>
     private float Outline => Cfg.TextOutline ? Math.Clamp(Cfg.OutlineStrength, 0f, 1f) : 0f;
 
@@ -127,6 +126,7 @@ internal sealed class HudWindow : Window, IDisposable
         var handle = Font();
         using (handle != null ? handle.Push() : null)
         {
+            tools.Update();
             var y = Cfg.HudCollapsed ? DrawSummary(plugin.Scanner.ActiveCount) : DrawBody(Edge) + Edge;
             measured = MathF.Ceiling(y / S);
             DrawTools();
@@ -139,14 +139,20 @@ internal sealed class HudWindow : Window, IDisposable
 
     // ------------------------------------------------------------ Boutons et HUD replié
 
-    /// <summary>Les boutons du HUD, qui n'apparaissent qu'au survol.</summary>
+    /// <summary>La case « ⋯ » et son menu, à la hauteur de la première ligne.</summary>
     private void DrawTools() =>
-        tools.Draw("##BigBrotherOutils", !Cfg.HudLocked, MathF.Round(NativeIconPx() * IconScale * ImGui.GetFontSize() / 16f),
-            (Cfg.HudCollapsed ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronUp, false,
-             () => { Cfg.HudCollapsed = !Cfg.HudCollapsed; plugin.Save(); }),
-            (FontAwesomeIcon.Thumbtack, Cfg.HudLocked, () => { Cfg.HudLocked = !Cfg.HudLocked; plugin.Save(); }),
-            (FontAwesomeIcon.EyeSlash, false, plugin.ToggleHud),
-            (FontAwesomeIcon.Cog, false, plugin.ToggleSettings));
+        tools.Draw(toolsY, toolsCell, Edge, MathF.Round(ImGui.GetFontSize() * 0.85f), Cfg.HudCollapsed, Cfg.HudLocked,
+            () => { Cfg.HudCollapsed = !Cfg.HudCollapsed; plugin.Save(); },
+            () => { Cfg.HudLocked = !Cfg.HudLocked; plugin.Save(); },
+            plugin.ToggleHud, plugin.ToggleSettings);
+
+    /// <summary>Place la case « ⋯ » sur la première ligne, et renvoie la largeur que cette ligne doit lui laisser.</summary>
+    private float PlaceTools(float y, float height)
+    {
+        toolsY = y;
+        toolsCell = height;
+        return tools.Reserve(height, Edge);
+    }
 
     /// <summary>Le contour du HUD occupe un pixel sur chaque bord : le contenu commence juste à l'intérieur.</summary>
     private float Edge => Cfg.HudBorder ? 1f : 0f;
@@ -158,12 +164,13 @@ internal sealed class HudWindow : Window, IDisposable
         var origin = ImGui.GetWindowPos();
         var width = ImGui.GetWindowSize().X;
         var height = MathF.Round(ImGui.GetTextLineHeight() + U(14f));
+        var reserve = PlaceTools(Edge, height);
         var axis = Edge + MathF.Round(height / 2f);
         var eyePx = MathF.Round(ImGui.GetFontSize() * 0.85f);
         var eyeW = IconInkWidth(FontAwesomeIcon.Eye, eyePx);
         DrawIcon(drawList, FontAwesomeIcon.Eye, origin + new Vector2(Inner + eyeW / 2f, axis), count > 0 ? Tip.Amber : TextDim, eyePx);
         var textX = Inner + eyeW + U(8f);
-        var text = Fit(CountText(count), MathF.Max(U(20f), width - textX - Inner));
+        var text = Fit(CountText(count), MathF.Max(U(20f), width - reserve - textX - Inner));
         Text(drawList, origin + new Vector2(textX - InkLeft(text), axis - CapMiddle()), count > 0 ? TextMain : TextDim, text, Outline);
         return Edge * 2f + height;
     }
@@ -196,11 +203,12 @@ internal sealed class HudWindow : Window, IDisposable
         {
             // Personne : une ligne discrète.
             y += U(4f);
+            var reserve = PlaceTools(y - U(4f), lineH + U(8f));
             var iconPx = MathF.Round(ImGui.GetFontSize() * 0.85f);
             var iconW = IconInkWidth(FontAwesomeIcon.Eye, iconPx);
             DrawIcon(drawList, FontAwesomeIcon.Eye, origin + new Vector2(Inner + iconW / 2f, y + CapMiddle()), TextDim, iconPx);
             var messageX = Inner + iconW + U(8f);
-            var message = Fit("Rien pour le moment", width - messageX - Inner);
+            var message = Fit("Rien pour le moment", width - reserve - messageX - Inner);
             Text(drawList, origin + new Vector2(messageX - InkLeft(message), y), TextDim, message, outline);
             y += lineH + U(4f) + pad;
             return y;
@@ -210,7 +218,6 @@ internal sealed class HudWindow : Window, IDisposable
         var active = plugin.Scanner.ActiveCount;
         var rowH = MathF.Round(lineH + U(8f));
         var rowX = 0f;
-        var rowW = width;
         var max = Math.Clamp(Cfg.MaxRows, 1, 60);
         var shown = Math.Min(watchers.Count, max);
         var clickable = !(Cfg.HudLocked && Cfg.HudClickThrough);
@@ -228,14 +235,16 @@ internal sealed class HudWindow : Window, IDisposable
                 y += U(5f);
             }
 
+            // La première ligne laisse la place à la case « ⋯ » quand elle est là.
+            var usable = width - (i == 0 ? PlaceTools(y, rowH) : 0f);
             var min = origin + new Vector2(rowX, y);
-            var rowMax = min + new Vector2(rowW, rowH);
+            var rowMax = min + new Vector2(usable, rowH);
             var hovered = false;
             if (clickable)
             {
                 ImGui.SetCursorPos(new Vector2(rowX, y));
                 ImGui.PushID(i);
-                if (ImGui.InvisibleButton("##ligne", new Vector2(rowW, rowH)))
+                if (ImGui.InvisibleButton("##ligne", new Vector2(usable, rowH)))
                     WatcherScanner.TargetPlayer(w.EntityId);
                 hovered = ImGui.IsItemHovered();
                 ImGui.PopID();
@@ -258,7 +267,7 @@ internal sealed class HudWindow : Window, IDisposable
 
             var textY = y + MathF.Round((rowH - lineH) / 2f);
             var left = Inner;
-            var right = width - Inner;
+            var right = usable - Inner;
 
             // Heure du regard à droite.
             if (Cfg.ShowTime)

@@ -26,7 +26,7 @@ L'idée est celle de PeepingTom, en plus simple et en plus léger.
 - **Heure du regard** à droite, à l'opposé du nom, aligné à gauche.
 - **Clic sur une ligne** : le joueur devient ta cible, s'il est encore dans les parages. La ligne de ta cible actuelle est teintée de la couleur d'accent.
 - **Pastille** verte pour un ami, bleue pour un membre du groupe ou de l'alliance.
-- **Boutons** : ils apparaissent au survol, au-dessus du HUD. Flèches pour déplacer, chevron pour replier sur une ligne, punaise pour verrouiller, œil barré pour masquer, roue pour les réglages.
+- **Case « ⋯ »** : elle apparaît au survol, en haut à droite. Un clic ouvre le menu (replier, verrouiller, masquer, réglages) ; la glisser déplace le HUD.
 
 Options : son (`<se.1>` à `<se.16>`) ou message dans le chat à chaque nouveau regard, sans alerte en combat ou en instance, groupe et alliance ignorés, historique activable et à vider, masquage sans regard, en combat ou en instance, nombre de lignes, taille du texte, opacité, contours et couleur d'accent.
 
