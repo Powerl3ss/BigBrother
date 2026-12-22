@@ -33,13 +33,14 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShowTime { get; set; } = true;
     public bool KeepHistory { get; set; } = true;
     public int MaxRows { get; set; } = 10;
-    public float HudOpacity { get; set; } = 0.78f;
+    public float HudOpacity { get; set; } = 0.97f;
     public float FontSize { get; set; } = 16f;
     public bool TextOutline { get; set; } = true;
     public float OutlineStrength { get; set; } = 0.90f;
     public bool HudBorder { get; set; } = true;
 
     // --- Apparence commune aux plugins (voir SharedLook) ---
+    public int Theme { get; set; } // 1 : apparence du thème Carbone appliquée
     public bool SharedLook { get; set; }
     public long LookStamp { get; set; } // date du dernier changement, pour que le plus récent gagne
 
