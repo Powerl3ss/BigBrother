@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Dalamud.Interface;
 
 namespace BigBrother;
 
@@ -34,7 +35,7 @@ internal sealed class SettingsWindow(Plugin plugin) : HudSettings("BigBrother", 
                Math.Clamp(Cfg.AlertSoundId, 1, 16), D.AlertSoundId, 1f, 16f, 1f, "", v => Cfg.AlertSoundId = (int)MathF.Round(v),
                Cfg.AlertSound, () => WatcherScanner.PlaySound(Cfg.AlertSoundId));
         Command("Essayer le son", "Joue le son choisi.", "Écouter", () => WatcherScanner.PlaySound(Cfg.AlertSoundId), Cfg.AlertSound);
-        Toggle("Message dans le chat", "Une ligne « Nom te regarde. » visible de soi seul.", Cfg.AlertChat, D.AlertChat, v => Cfg.AlertChat = v);
+        Toggle("Message dans le chat", "Une ligne « Regard de Nom. » visible de soi seul.", Cfg.AlertChat, D.AlertChat, v => Cfg.AlertChat = v);
         Toggle("Silence en combat et en instance", "Coupe le son et le message pendant les combats et dans les instances.",
                Cfg.AlertQuietInBattle, D.AlertQuietInBattle, v => Cfg.AlertQuietInBattle = v);
 
@@ -42,12 +43,20 @@ internal sealed class SettingsWindow(Plugin plugin) : HudSettings("BigBrother", 
         Toggle("Garder les anciens regards", "Ceux qui ne ciblent plus le personnage restent en gris sous les autres, jusqu'à la déconnexion.",
                Cfg.KeepHistory, D.KeepHistory, v =>
                {
-                   Cfg.KeepHistory = v;
-                   if (!v) plugin.Scanner.ClearHistory();
+                   // Le couper efface aussi les anciens regards : la confirmation n'apparaît que s'il y en a.
+                   if (!v && plugin.Scanner.List.Count > plugin.Scanner.ActiveCount)
+                       Confirm("Arrêter et vider l'historique", FontAwesomeIcon.TrashAlt, () =>
+                       {
+                           Cfg.KeepHistory = false;
+                           plugin.Scanner.ClearHistory();
+                       });
+                   else
+                       Cfg.KeepHistory = v;
                });
         var past = plugin.Scanner.List.Count - count;
         Command(past switch { 0 => "Aucun ancien regard", 1 => "1 ancien regard", _ => $"{past} anciens regards" },
-                "Efface les regards passés de la liste.", "Vider", plugin.Scanner.ClearHistory, past > 0);
+                "Efface les regards passés de la liste.", "Vider",
+                () => Confirm("Vider l'historique", FontAwesomeIcon.TrashAlt, plugin.Scanner.ClearHistory), past > 0, danger: true);
     }
 
     private void Hud()

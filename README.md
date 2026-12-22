@@ -24,11 +24,11 @@ L'idée est celle de PeepingTom, en plus simple et en plus léger.
 
 - **Une ligne par joueur.** Celui qui vient de te cibler passe tout en haut, en blanc. Quand il ne te cible plus, il reste dans la liste, grisé, sous ceux qui te ciblent encore : l'historique est gardé jusqu'à la déconnexion.
 - **Heure du regard** à droite, à l'opposé du nom, aligné à gauche.
-- **Clic sur une ligne** : le joueur devient ta cible, s'il est encore dans les parages. La ligne de ta cible actuelle est teintée de la couleur d'accent.
-- **Pastille** verte pour un ami, bleue pour un membre du groupe ou de l'alliance.
+- **Clic sur une ligne** : le joueur devient ta cible, s'il est encore dans les parages. La ligne de ta cible actuelle s'inverse : fond clair, texte sombre.
+- **Petit carré** à gauche du nom : plein pour un ami, vide pour un membre du groupe ou de l'alliance.
 - **Case « ⋯ »** : elle apparaît au survol, en haut à droite. Un clic ouvre le menu (replier, verrouiller, masquer, réglages) ; la glisser déplace le HUD.
 
-Options : son (`<se.1>` à `<se.16>`) ou message dans le chat à chaque nouveau regard, sans alerte en combat ou en instance, groupe et alliance ignorés, historique activable et à vider, masquage sans regard, en combat ou en instance, nombre de lignes, taille du texte, opacité, contours et couleur d'accent.
+Options : son (`<se.1>` à `<se.16>`) ou message dans le chat à chaque nouveau regard, sans alerte en combat ou en instance, groupe et alliance ignorés, historique activable et à vider, masquage sans regard, en combat ou en instance, nombre de lignes, taille du texte, opacité et contours.
 
 ## Performances
 

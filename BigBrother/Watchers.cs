@@ -8,25 +8,6 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 namespace BigBrother;
 
 /// <summary>
-/// Un joueur qui cible ou a ciblé le personnage. Créé une seule fois, la première fois qu'il le cible,
-/// puis gardé dans l'historique de la session.
-/// </summary>
-internal sealed class Watcher
-{
-    internal uint EntityId;
-    internal string Name = "";
-    /// <summary>Monde d'origine : sert seulement à reconnaître la personne dans l'historique.</summary>
-    internal ushort HomeWorld;
-    internal bool Party;
-    internal bool Friend;
-    /// <summary>Cible le personnage en ce moment.</summary>
-    internal bool Active;
-    internal int Pass;
-    /// <summary>Heure du dernier regard, au format 23:24, écrite une fois par regard.</summary>
-    internal string Time = "";
-}
-
-/// <summary>
 /// Lit directement la table des personnages du jeu : les 100 emplacements de joueurs, sans passer par les objets
 /// de Dalamud, sans LINQ et sans allocation tant que la liste ne change pas. Un passage toutes les 100 ms suffit
 /// pour paraître instantané ; entre deux passages, rien n'est fait.
@@ -38,29 +19,20 @@ internal sealed unsafe class WatcherScanner
     private const int HistoryLimit = 60;
 
     private readonly Plugin plugin;
-    private readonly List<Watcher> list = new(16);
+    private readonly WatchList watchers = new(HistoryLimit);
     private readonly Dictionary<uint, long> alerted = new();
     private long next;
-    private int pass;
-    private int active;
     private uint me;
 
     internal WatcherScanner(Plugin plugin) => this.plugin = plugin;
 
-    /// <summary>
-    /// Ceux qui ciblent le personnage en haut, du plus récent au plus ancien, puis ceux qui l'ont ciblé,
-    /// du dernier parti au plus ancien.
-    /// </summary>
-    internal List<Watcher> List => list;
+    /// <summary>Ceux qui regardent, puis ceux qui ont regardé : voir <see cref="WatchList"/>.</summary>
+    internal List<Watcher> List => watchers.Items;
 
-    /// <summary>Nombre de joueurs qui ciblent le personnage en ce moment : les premiers de la liste.</summary>
-    internal int ActiveCount => active;
+    /// <summary>Nombre de joueurs qui ciblent le personnage en ce moment.</summary>
+    internal int ActiveCount => watchers.Active;
 
-    internal void Clear()
-    {
-        list.Clear();
-        active = 0;
-    }
+    internal void ClearHistory() => watchers.ClearHistory();
 
     internal void Update()
     {
@@ -72,8 +44,8 @@ internal sealed unsafe class WatcherScanner
         if (local == null || Plugin.HiddenByGame)
         {
             // Chargement ou cinématique : plus personne ne regarde, l'historique reste.
-            pass++;
-            Retire();
+            watchers.Begin();
+            watchers.End(plugin.Config.KeepHistory);
             return;
         }
 
@@ -82,14 +54,14 @@ internal sealed unsafe class WatcherScanner
         if (id != me)
         {
             me = id;
-            Clear();
+            watchers.Clear();
         }
 
         var cfg = plugin.Config;
         var manager = CharacterManager.Instance();
         if (manager == null) return;
 
-        pass++;
+        watchers.Begin();
         var charas = manager->BattleCharas;
         // L'emplacement 0 est le personnage lui-même.
         for (var i = 1; i < charas.Length; i++)
@@ -103,81 +75,18 @@ internal sealed unsafe class WatcherScanner
             if (party && cfg.IgnoreParty) continue;
 
             var entity = c->GameObject.EntityId;
-            var watcher = FindActive(entity);
+            var watcher = watchers.Find(entity);
             if (watcher == null)
             {
-                // Nouveau regard : la personne passe en tête, qu'elle soit déjà dans l'historique ou non.
-                var name = c->GameObject.NameString;
-                var index = FindByName(name, c->HomeWorld);
-                if (index >= 0)
-                {
-                    watcher = list[index];
-                    list.RemoveAt(index);
-                }
-                else
-                {
-                    watcher = new Watcher
-                    {
-                        Name = name,
-                        HomeWorld = c->HomeWorld,
-                    };
-                }
-                watcher.EntityId = entity;
-                watcher.Active = true;
-                watcher.Time = DateTime.Now.ToString("HH:mm");
-                list.Insert(0, watcher);
-                active++;
+                watcher = watchers.Enter(entity, c->GameObject.NameString, c->HomeWorld, DateTime.Now.ToString("HH:mm"));
                 Alert(watcher, now);
             }
             watcher.Party = party;
             watcher.Friend = c->IsFriend;
-            watcher.Pass = pass;
+            watchers.Seen(watcher);
         }
 
-        Retire();
-    }
-
-    /// <summary>
-    /// Ceux qui ne ciblent plus le personnage passent grisés en tête de l'historique, juste sous ceux qui le ciblent.
-    /// </summary>
-    private void Retire()
-    {
-        for (var i = active - 1; i >= 0; i--)
-        {
-            var w = list[i];
-            if (w.Pass == pass) continue;
-            w.Active = false;
-            list.RemoveAt(i);
-            active--;
-            if (plugin.Config.KeepHistory)
-                list.Insert(active, w);
-        }
-
-        while (list.Count > HistoryLimit)
-            list.RemoveAt(list.Count - 1);
-    }
-
-    /// <summary>Retire l'historique et ne garde que ceux qui ciblent le personnage en ce moment.</summary>
-    internal void ClearHistory()
-    {
-        if (list.Count > active)
-            list.RemoveRange(active, list.Count - active);
-    }
-
-    private Watcher? FindActive(uint id)
-    {
-        for (var i = 0; i < active; i++)
-            if (list[i].EntityId == id)
-                return list[i];
-        return null;
-    }
-
-    private int FindByName(string name, ushort world)
-    {
-        for (var i = active; i < list.Count; i++)
-            if (list[i].HomeWorld == world && list[i].Name == name)
-                return i;
-        return -1;
+        watchers.End(cfg.KeepHistory);
     }
 
     private void Alert(Watcher watcher, long now)
@@ -192,7 +101,7 @@ internal sealed unsafe class WatcherScanner
         if (cfg.AlertSound)
             PlaySound(cfg.AlertSoundId);
         if (cfg.AlertChat)
-            Plugin.Chat.Print($"{watcher.Name} te regarde.", "BigBrother");
+            Common.Reply(Plugin.Chat, "BigBrother", $"Regard de {watcher.Name}.");
     }
 
     /// <summary>Un des 16 sons du chat, ceux des macros &lt;se.1&gt; à &lt;se.16&gt;.</summary>
