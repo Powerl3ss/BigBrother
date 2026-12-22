@@ -87,12 +87,12 @@ internal sealed class HudWindow : Window, IDisposable
         var opacity = Math.Clamp(Cfg.HudOpacity, 0f, 1f);
         // Angles droits et filet d'un pixel : le HUD est une petite vitrine carbone posée sur le décor.
         windowStyle = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
-                            .Push(ImGuiStyleVar.WindowRounding, 0f)
+                            .Push(ImGuiStyleVar.WindowRounding, Tip.WindowRadius)
                             .Push(ImGuiStyleVar.WindowBorderSize, Cfg.HudBorder ? 1f : 0f)
                             .Push(ImGuiStyleVar.WindowMinSize, new Vector2(40f, 20f) * S)
-                            .Push(ImGuiStyleVar.PopupRounding, 0f);
+                            .Push(ImGuiStyleVar.PopupRounding, Tip.WindowRadius);
         windowColors = ImRaii.PushColor(ImGuiCol.WindowBg, WindowBg with { W = opacity })
-                             .Push(ImGuiCol.Border, SettingsPanel.HudHighlighted ? Tip.Amber : Tip.Rule)
+                             .Push(ImGuiCol.Border, SettingsPanel.HudHighlighted ? Tip.Mark : Tip.Rule)
                              .Push(ImGuiCol.PopupBg, PopupBg)
                              .Push(ImGuiCol.ResizeGrip, Tip.Mist with { W = 0.06f })
                              .Push(ImGuiCol.ResizeGripHovered, Tip.ThumbHover)
@@ -158,7 +158,7 @@ internal sealed class HudWindow : Window, IDisposable
         var axis = Edge + MathF.Round(height / 2f);
         var eyePx = MathF.Round(ImGui.GetFontSize() * 0.85f);
         var eyeW = IconInkWidth(FontAwesomeIcon.Eye, eyePx);
-        DrawIcon(drawList, FontAwesomeIcon.Eye, origin + new Vector2(Inner + eyeW / 2f, axis), count > 0 ? Tip.Amber : TextDim, eyePx);
+        DrawIcon(drawList, FontAwesomeIcon.Eye, origin + new Vector2(Inner + eyeW / 2f, axis), count > 0 ? Tip.Notice : TextDim, eyePx);
         var textX = Inner + eyeW + U(8f);
         var text = Fit(CountText(count), MathF.Max(U(20f), width - reserve - textX - Inner));
         Text(drawList, origin + new Vector2(textX - InkLeft(text), axis - CapMiddle()), count > 0 ? TextMain : TextDim, text, Outline);
@@ -242,16 +242,16 @@ internal sealed class HudWindow : Window, IDisposable
             // Le joueur ciblé : ligne inversée (fond clair, texte sombre).
             var targeted = w.EntityId == target;
             if (targeted)
-                drawList.AddRectFilled(min, rowMax, Col(Tip.Mist));
+                Tip.Fill(drawList, min, rowMax, Tip.RowActive);
             else if (hovered)
-                drawList.AddRectFilled(min, rowMax, Col(Hover));
+                Tip.Fill(drawList, min, rowMax, Hover);
 
             // Ceux qui regardent en clair, l'historique en gris.
             var on = w.Active;
-            var nameColor = targeted ? Tip.Carbon
+            var nameColor = targeted ? Tip.RowInk
                 : on ? TextMain
                 : hovered ? Vector4.Lerp(TextDim, TextMain, 0.4f) : TextDim;
-            var minor = targeted ? Tip.Carbon with { W = 0.7f } : on ? Vector4.Lerp(TextDim, TextMain, 0.45f) : TextDim with { W = 0.75f };
+            var minor = targeted ? Tip.RowInk with { W = 0.7f } : on ? Vector4.Lerp(TextDim, TextMain, 0.45f) : TextDim with { W = 0.75f };
             var lineOutline = targeted ? 0f : outline;
 
             var textY = y + MathF.Round((rowH - lineH) / 2f);
@@ -273,13 +273,13 @@ internal sealed class HudWindow : Window, IDisposable
             if (w.Friend || w.Party)
             {
                 var side = MathF.Max(4f, U(6f));
-                var ink = targeted ? Tip.Carbon : on ? TextMain : TextDim;
+                var ink = targeted ? Tip.RowInk : on ? TextMain : TextDim;
                 var c = origin + new Vector2(left + side / 2f, y + MathF.Round((rowH - lineH) / 2f) + CapMiddle());
                 var sMin = new Vector2(MathF.Round(c.X - side / 2f), MathF.Round(c.Y - side / 2f));
                 if (w.Friend)
-                    drawList.AddRectFilled(sMin, sMin + new Vector2(side), Col(ink));
+                    drawList.AddRectFilled(sMin, sMin + new Vector2(side), Col(Tip.Soft && on ? Tip.Done : ink), Tip.CheckRadius);
                 else
-                    drawList.AddRect(sMin, sMin + new Vector2(side), Col(ink), 0f, ImDrawFlags.None, 1f);
+                    drawList.AddRect(sMin, sMin + new Vector2(side), Col(ink), Tip.CheckRadius, ImDrawFlags.None, 1f);
                 left += side + U(7f);
             }
 
