@@ -105,8 +105,8 @@ internal sealed class HudWindow : Window, IDisposable
         windowStyle = null;
     }
 
-    /// <summary>Inter fine à la taille choisie : le texte du HUD et de ses infobulles.</summary>
-    private IFontHandle? Font() => Tip.Fonts.Get(false, MathF.Round(Math.Clamp(Cfg.FontSize, 12f, 26f)));
+    /// <summary>Inter normale à la taille choisie : le texte du HUD et de ses infobulles.</summary>
+    private IFontHandle? Font() => Tip.Fonts.Get(true, MathF.Round(Math.Clamp(Cfg.FontSize, 12f, 26f)));
 
     /// <summary>Taille des icônes de l'en-tête : 90 % de leur taille native, la même dans tous les plugins.</summary>
     private const float IconScale = 0.9f;
@@ -291,9 +291,12 @@ internal sealed class HudWindow : Window, IDisposable
             // Heure du regard à droite.
             if (Cfg.ShowTime)
             {
-                var timeW = ImGui.CalcTextSize(w.Time).X;
-                Text(drawList, origin + new Vector2(right - timeW, textY), minor, w.Time, lineOutline);
-                right -= timeW + gap;
+                using (Tip.Fonts.Push(false, ImGui.GetFontSize()))
+                {
+                    var timeW = ImGui.CalcTextSize(w.Time).X;
+                    Text(drawList, origin + new Vector2(right - timeW, textY), minor, w.Time, lineOutline);
+                    right -= timeW + gap;
+                }
             }
 
             // Petit carré à gauche : plein pour un ami, cerclé pour le groupe ou l'alliance.
