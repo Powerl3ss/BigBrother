@@ -34,7 +34,6 @@ internal sealed class SettingsWindow(Plugin plugin) : HudSettings("BigBrother", 
         Slider("Son", "Les sons du jeu, de <se.1> à <se.16>. Le son se joue quand le curseur est relâché.",
                Math.Clamp(Cfg.AlertSoundId, 1, 16), D.AlertSoundId, 1f, 16f, 1f, "", v => Cfg.AlertSoundId = (int)MathF.Round(v),
                Cfg.AlertSound, () => WatcherScanner.PlaySound(Cfg.AlertSoundId));
-        Command("Essayer le son", "Joue le son choisi.", "Écouter", () => WatcherScanner.PlaySound(Cfg.AlertSoundId), Cfg.AlertSound);
         Toggle("Message dans le chat", "Une ligne « Regard de Nom. » visible de soi seul.", Cfg.AlertChat, D.AlertChat, v => Cfg.AlertChat = v);
         Toggle("Silence en combat et en instance", "Coupe le son et le message pendant les combats et dans les instances.",
                Cfg.AlertQuietInBattle, D.AlertQuietInBattle, v => Cfg.AlertQuietInBattle = v);
@@ -67,7 +66,7 @@ internal sealed class SettingsWindow(Plugin plugin) : HudSettings("BigBrother", 
         Slider("Lignes au maximum", "Au-delà, une dernière ligne indique combien il en reste.", Math.Clamp(Cfg.MaxRows, 1, 60), D.MaxRows,
                1f, 60f, 1f, "", v => Cfg.MaxRows = (int)MathF.Round(v));
         Group("Visibilité");
-        Several("Masquer quand", "Plusieurs choix possibles. Le HUD s'efface aussi pendant les cinématiques et les chargements.",
+        Several("Masquer quand", "Plusieurs choix possibles. L'affichage revient tout seul ensuite.",
                 ("Sans regard", Cfg.HideWhenEmpty, D.HideWhenEmpty, v => Cfg.HideWhenEmpty = v),
                 ("En combat", Cfg.HideInCombat, D.HideInCombat, v => Cfg.HideInCombat = v),
                 ("En instance", Cfg.HideInDuty, D.HideInDuty, v => Cfg.HideInDuty = v));
