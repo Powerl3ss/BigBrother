@@ -35,8 +35,6 @@ internal sealed class HudWindow : Window, IDisposable
     private float measured; // hauteur du contenu à l'image précédente, sans l'échelle de l'interface
     private bool resetPosition;
     private readonly HudTools tools = new();
-    private float toolsY;
-    private float toolsCell;
 
     // Textes qui ne changent qu'avec le nombre de joueurs : refaits seulement quand ce nombre change.
     private int countShown = -1;
@@ -139,20 +137,12 @@ internal sealed class HudWindow : Window, IDisposable
 
     // ------------------------------------------------------------ Boutons et HUD replié
 
-    /// <summary>La case « ⋯ » et son menu, à la hauteur de la première ligne.</summary>
+    /// <summary>La case « ⋯ » et son menu, dans le coin en haut à droite.</summary>
     private void DrawTools() =>
-        tools.Draw(toolsY, toolsCell, Edge, MathF.Round(ImGui.GetFontSize() * 0.85f), Cfg.HudCollapsed, Cfg.HudLocked,
+        tools.Draw(Edge, Cfg.HudCollapsed, Cfg.HudLocked,
             () => { Cfg.HudCollapsed = !Cfg.HudCollapsed; plugin.Save(); },
             () => { Cfg.HudLocked = !Cfg.HudLocked; plugin.Save(); },
             plugin.ToggleHud, plugin.ToggleSettings);
-
-    /// <summary>Place la case « ⋯ » sur la première ligne, et renvoie la largeur que cette ligne doit lui laisser.</summary>
-    private float PlaceTools(float y, float height)
-    {
-        toolsY = y;
-        toolsCell = height;
-        return tools.Reserve(height, Edge);
-    }
 
     /// <summary>Le contour du HUD occupe un pixel sur chaque bord : le contenu commence juste à l'intérieur.</summary>
     private float Edge => Cfg.HudBorder ? 1f : 0f;
@@ -163,8 +153,8 @@ internal sealed class HudWindow : Window, IDisposable
         var drawList = ImGui.GetWindowDrawList();
         var origin = ImGui.GetWindowPos();
         var width = ImGui.GetWindowSize().X;
-        var height = MathF.Round(ImGui.GetTextLineHeight() + U(14f));
-        var reserve = PlaceTools(Edge, height);
+        var height = HudTools.Cell;
+        var reserve = tools.Reserve(Edge, Edge);
         var axis = Edge + MathF.Round(height / 2f);
         var eyePx = MathF.Round(ImGui.GetFontSize() * 0.85f);
         var eyeW = IconInkWidth(FontAwesomeIcon.Eye, eyePx);
@@ -203,7 +193,7 @@ internal sealed class HudWindow : Window, IDisposable
         {
             // Personne : une ligne discrète.
             y += U(4f);
-            var reserve = PlaceTools(y - U(4f), lineH + U(8f));
+            var reserve = tools.Reserve(y, Edge);
             var iconPx = MathF.Round(ImGui.GetFontSize() * 0.85f);
             var iconW = IconInkWidth(FontAwesomeIcon.Eye, iconPx);
             DrawIcon(drawList, FontAwesomeIcon.Eye, origin + new Vector2(Inner + iconW / 2f, y + CapMiddle()), TextDim, iconPx);
@@ -235,8 +225,8 @@ internal sealed class HudWindow : Window, IDisposable
                 y += U(5f);
             }
 
-            // La première ligne laisse la place à la case « ⋯ » quand elle est là.
-            var usable = width - (i == 0 ? PlaceTools(y, rowH) : 0f);
+            // Une ligne touchée par la case « ⋯ » lui laisse la place.
+            var usable = width - tools.Reserve(y, Edge);
             var min = origin + new Vector2(rowX, y);
             var rowMax = min + new Vector2(usable, rowH);
             var hovered = false;
