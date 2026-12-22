@@ -30,6 +30,10 @@ L'idée est celle de PeepingTom, en plus simple et en plus léger.
 
 Options : son (`<se.1>` à `<se.16>`) ou message dans le chat à chaque nouveau regard, sans alerte en combat ou en instance, groupe et alliance ignorés, historique activable et à vider, masquage sans regard, en combat ou en instance, nombre de lignes, taille du texte, opacité et contours.
 
+## Thèmes
+
+Réglages → **Apparence** → **Thème** : **Carbone** (sombre, angles droits, ambre) ou **Observatoire** (presque noir, coins arrondis, vert et violet). **Appliquer à** choisit si le thème vaut pour tous les plugins Powerl3ss ou pour celui-ci seulement. Les tailles restent les mêmes.
+
 ## Performances
 
 - Lecture directe de la table des personnages du jeu : les 100 emplacements réservés aux joueurs, sans créer d'objets Dalamud et sans LINQ.
