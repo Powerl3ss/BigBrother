@@ -38,6 +38,11 @@ public sealed class Configuration : IPluginConfiguration
     public bool TextOutline { get; set; } = true;
     public float OutlineStrength { get; set; } = 0.90f;
     public bool HudBorder { get; set; } = true;
+
+    // --- Apparence commune aux plugins (voir SharedLook) ---
+    public bool SharedLook { get; set; }
+    public long LookStamp { get; set; } // date du dernier changement, pour que le plus récent gagne
+
     public Vector4 AccentColor { get; set; } = new(0.30f, 0.65f, 1.00f, 1.00f);
 }
 
@@ -56,6 +61,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly HudWindow hud;
     private readonly SettingsWindow settings;
     internal readonly Configuration Config;
+    internal readonly SharedLook Look;
     internal readonly WatcherScanner Scanner;
     private readonly bool hasCommand;
 
@@ -65,6 +71,7 @@ public sealed class Plugin : IDalamudPlugin
         Scanner = new WatcherScanner(this);
         // Infobulles et menus au style commun de BetterChat, teintés de la couleur d'accent.
         Tip.Fonts.Init(Pi.UiBuilder.FontAtlas);
+        Look = new SharedLook(Pi, Config, Save);
         hud = new HudWindow(this);
         settings = new SettingsWindow(this);
         windows.AddWindow(hud);
@@ -138,6 +145,7 @@ public sealed class Plugin : IDalamudPlugin
         if (hasCommand) Commands.RemoveHandler(Command);
         windows.RemoveAllWindows();
         settings.Dispose();
+        Look.Dispose();
         hud.Dispose();
     }
 }

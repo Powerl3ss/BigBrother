@@ -1,291 +1,66 @@
 using System;
-using System.Numerics;
-using Dalamud.Bindings.ImGui;
-using Dalamud.Interface;
-using Dalamud.Interface.Utility.Raii;
-using Dalamud.Interface.Windowing;
-using static BigBrother.Ui;
+using System.Collections.Generic;
 
 namespace BigBrother;
 
-/// <summary>Roue flottante et éditeur de la rubrique sélectionnée, comme dans DailyToDo et Pomme.</summary>
-internal sealed class SettingsWindow : Window, IDisposable
+/// <summary>Les réglages de BigBrother : les regards, le HUD et son apparence.</summary>
+internal sealed class SettingsWindow(Plugin plugin) : HudSettings("BigBrother", plugin)
 {
-    private readonly Plugin plugin;
-    private Configuration Cfg => plugin.Config;
-    private static Vector4 Accent => Tip.Mist;
+    private readonly Plugin plugin = plugin;
 
-    private readonly Powerl3ss.Settings.SettingsDial dial = new(Plugin.Pi.UiBuilder.FontAtlas,
-        (FontAwesomeIcon.Bell, "Alertes"), (FontAwesomeIcon.Desktop, "Position"),
-        (FontAwesomeIcon.Eye, "Visibilité"), (FontAwesomeIcon.Palette, "Apparence"));
-    private int section;
+    protected override IReadOnlyList<string> Tabs { get; } = new[] { "Regards", "HUD", "Apparence" };
 
-    private IDisposable? windowStyle;
-    private IDisposable? windowColors;
-
-    public SettingsWindow(Plugin plugin) : base("BigBrother | Réglages###BigBrotherSettings")
+    protected override void DrawTab(int index)
     {
-        this.plugin = plugin;
-        SizeCondition = ImGuiCond.Always;
-    }
-
-    // Filet de sécurité : une modification dont la fin n'a pas été vue (sélecteur de couleur) est écrite à la fermeture.
-    public override void OnClose() { dial.Reset(); plugin.Save(); }
-
-    public void Dispose() => dial.Dispose();
-
-    public override void PreDraw()
-    {
-        Size = new Vector2(Powerl3ss.Settings.SettingsDial.Diameter(S));
-        Flags = dial.Prepare(S);
-        windowStyle = ImRaii.PushStyle(ImGuiStyleVar.WindowRounding, 0f)
-                            .Push(ImGuiStyleVar.WindowPadding, Vector2.Zero)
-                            .Push(ImGuiStyleVar.FrameRounding, 0f)
-                            .Push(ImGuiStyleVar.GrabRounding, 0f)
-                            .Push(ImGuiStyleVar.PopupRounding, 0f)
-                            .Push(ImGuiStyleVar.ChildRounding, 0f)
-                            .Push(ImGuiStyleVar.ScrollbarRounding, 0f)
-                            .Push(ImGuiStyleVar.FrameBorderSize, 1f)
-                            .Push(ImGuiStyleVar.FramePadding, new Vector2(9f, 5f) * S)
-                            .Push(ImGuiStyleVar.ItemSpacing, new Vector2(8f, 8f) * S)
-                            .Push(ImGuiStyleVar.ScrollbarSize, 8f * S);
-        windowColors = ImRaii.PushColor(ImGuiCol.WindowBg, WindowBg with { W = 0.97f })
-                             .Push(ImGuiCol.TitleBg, WindowBg)
-                             .Push(ImGuiCol.TitleBgActive, PanelBg)
-                             .Push(ImGuiCol.TitleBgCollapsed, WindowBg)
-                             .Push(ImGuiCol.Border, Line)
-                             .Push(ImGuiCol.Separator, Line)
-                             .Push(ImGuiCol.ChildBg, Vector4.Zero)
-                             .Push(ImGuiCol.PopupBg, PopupBg)
-                             .Push(ImGuiCol.Text, TextMain)
-                             .Push(ImGuiCol.TextDisabled, TextDim)
-                             .Push(ImGuiCol.FrameBg, InputBg)
-                             .Push(ImGuiCol.FrameBgHovered, InputBgHover)
-                             .Push(ImGuiCol.FrameBgActive, Tip.Mist with { W = 0.14f })
-                             .Push(ImGuiCol.Border, Tip.Rule)
-                             .Push(ImGuiCol.Button, InputBg)
-                             .Push(ImGuiCol.ButtonHovered, InputBgHover)
-                             .Push(ImGuiCol.ButtonActive, Tip.Mist with { W = 0.20f })
-                             .Push(ImGuiCol.Header, Tip.Mist with { W = 0.08f })
-                             .Push(ImGuiCol.HeaderHovered, Tip.Mist with { W = 0.12f })
-                             .Push(ImGuiCol.HeaderActive, Tip.Mist with { W = 0.18f })
-                             .Push(ImGuiCol.CheckMark, Tip.Mist)
-                             .Push(ImGuiCol.SliderGrab, Tip.Mist)
-                             .Push(ImGuiCol.SliderGrabActive, Tip.Mist)
-                             .Push(ImGuiCol.ScrollbarBg, Vector4.Zero)
-                             .Push(ImGuiCol.ScrollbarGrab, Tip.Mist with { W = 0.14f })
-                             .Push(ImGuiCol.ScrollbarGrabHovered, Tip.Mist with { W = 0.24f })
-                             .Push(ImGuiCol.ScrollbarGrabActive, Tip.Mist with { W = 0.5f });
-    }
-
-    public override void PostDraw()
-    {
-        windowColors?.Dispose();
-        windowColors = null;
-        windowStyle?.Dispose();
-        windowStyle = null;
-    }
-
-    public override void Draw()
-    {
-        // Le contenu des rubriques est en Inter fine, comme le HUD ; la roue garde ses propres polices.
-        using (Tip.Fonts.Push(true, ImGui.GetFontSize()))
-            if (!dial.Draw("BigBrother", section, S, Accent, i => section = i, DrawSection))
-                IsOpen = false;
-    }
-
-    private void DrawSection()
-    {
-        ImGui.SetCursorPos(new Vector2(14f, 6f) * S);
-        using var content = ImRaii.Child($"##section{section}", new Vector2(-14f * S, -6f * S), false);
-        if (!content.Success) return;
-        switch (section)
+        switch (index)
         {
-            case 0: Alerts(); break;
-            case 1: Placement(); break;
-            case 2: Visibility(); break;
-            case 3: Appearance(); break;
+            case 0: Watchers(); break;
+            case 1: Hud(); break;
+            default: LookRows(); break;
         }
     }
 
-    // ------------------------------------------------------------ Alertes
-
-    private void Alerts()
+    private void Watchers()
     {
         var count = plugin.Scanner.ActiveCount;
-        Section("En ce moment");
-        ImGui.TextColored(count > 0 ? Accent : TextDim, count switch
-        {
-            0 => "Aucun joueur ne cible le personnage.",
-            1 => "1 joueur cible le personnage.",
-            _ => $"{count} joueurs ciblent le personnage.",
-        });
-
-        Section("Détection");
+        Group("Détection", count switch { 0 => "aucun regard", 1 => "1 regard", _ => $"{count} regards" });
         Toggle("Ignorer le groupe et l'alliance", "Utile en instance, où les soigneurs ciblent souvent le personnage.",
-               Cfg.IgnoreParty, v => Cfg.IgnoreParty = v);
+               Cfg.IgnoreParty, D.IgnoreParty, v => Cfg.IgnoreParty = v);
 
-        Section("Alertes");
-        Toggle("Jouer un son à chaque nouveau regard", null, Cfg.AlertSound, v => Cfg.AlertSound = v);
-        using (ImRaii.Disabled(!Cfg.AlertSound))
-        {
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted("Son");
-            ImGui.SameLine(0f, 10f * S);
-            ImGui.SetNextItemWidth(150f * S);
-            var id = Math.Clamp(Cfg.AlertSoundId, 1, 16);
-            if (ImGui.SliderInt("##son", ref id, 1, 16, "<se.%d>"))
-                Cfg.AlertSoundId = id;
-            if (ImGui.IsItemDeactivatedAfterEdit())
-            {
-                plugin.Save();
-                WatcherScanner.PlaySound(Cfg.AlertSoundId);
-            }
-            ImGui.SameLine();
-            if (Button("##ecouter", "Écouter", Accent))
-                WatcherScanner.PlaySound(Cfg.AlertSoundId);
-        }
-        Toggle("Annoncer chaque nouveau regard dans le chat", "Une ligne « Nom te regarde. » visible de soi seul.",
-               Cfg.AlertChat, v => Cfg.AlertChat = v);
-        Toggle("Couper les alertes en combat et en instance", null, Cfg.AlertQuietInBattle, v => Cfg.AlertQuietInBattle = v);
-        ImGui.PushTextWrapPos(0f);
-        ImGui.TextColored(TextDim, "Une même personne ne déclenche pas de nouvelle alerte avant 30 secondes.");
-        ImGui.PopTextWrapPos();
-    }
+        Group("Alertes");
+        Toggle("Son à chaque nouveau regard", "Une même personne ne déclenche pas de nouvelle alerte avant 30 secondes.",
+               Cfg.AlertSound, D.AlertSound, v => Cfg.AlertSound = v);
+        Slider("Son", "Les sons du jeu, de <se.1> à <se.16>. Le son se joue quand le curseur est relâché.",
+               Math.Clamp(Cfg.AlertSoundId, 1, 16), D.AlertSoundId, 1f, 16f, 1f, "", v => Cfg.AlertSoundId = (int)MathF.Round(v),
+               Cfg.AlertSound, () => WatcherScanner.PlaySound(Cfg.AlertSoundId));
+        Command("Essayer le son", "Joue le son choisi.", "Écouter", () => WatcherScanner.PlaySound(Cfg.AlertSoundId), Cfg.AlertSound);
+        Toggle("Message dans le chat", "Une ligne « Nom te regarde. » visible de soi seul.", Cfg.AlertChat, D.AlertChat, v => Cfg.AlertChat = v);
+        Toggle("Silence en combat et en instance", "Coupe le son et le message pendant les combats et dans les instances.",
+               Cfg.AlertQuietInBattle, D.AlertQuietInBattle, v => Cfg.AlertQuietInBattle = v);
 
-    // ------------------------------------------------------------ Position
-
-    private void Placement()
-    {
-        Section("HUD");
-        Toggle("Afficher le HUD", "Aussi avec /bigbrother ou l'œil barré du HUD.", Cfg.HudVisible, v => Cfg.HudVisible = v);
-        Toggle("Verrouiller la position", "Le HUD ne se déplace plus et ne change plus de largeur. Aussi dans le menu « ⋯ », au survol du HUD.",
-               Cfg.HudLocked, v => Cfg.HudLocked = v);
-        using (ImRaii.Disabled(!Cfg.HudLocked))
-            Toggle("Laisser passer les clics", "Une fois verrouillé, le HUD ignore la souris : les noms ne sont plus cliquables. Déverrouillage ici ou avec /bigbrother lock.",
-                   Cfg.HudClickThrough, v => Cfg.HudClickThrough = v);
-        Toggle("Replier le HUD", "Une seule ligne, avec le nombre de regards. Aussi dans le menu « ⋯ », au survol du HUD.",
-               Cfg.HudCollapsed, v => Cfg.HudCollapsed = v);
-        if (Button("##replacer", "Replacer le HUD", Accent)) plugin.ResetHudPosition();
-        ImGui.SameLine();
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextDisabled("S'il a disparu hors de l'écran.");
-    }
-
-    // ------------------------------------------------------------ Visibilité
-
-    private void Visibility()
-    {
-        Section("Contenu");
-        Toggle("Afficher l'heure", "L'heure du dernier regard, à droite, à l'opposé du nom.", Cfg.ShowTime, v => Cfg.ShowTime = v);
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted("Lignes affichées au maximum");
-        var rows = Math.Clamp(Cfg.MaxRows, 1, 60);
-        ImGui.SetNextItemWidth(-1);
-        if (ImGui.SliderInt("##lignes", ref rows, 1, 60))
-            Cfg.MaxRows = rows;
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            plugin.Save();
-
-        Section("Historique");
-        Toggle("Garder les anciens regards", "Ceux qui ne ciblent plus le personnage restent grisés sous les autres, jusqu'à la déconnexion.",
-               Cfg.KeepHistory, v =>
+        Group("Historique");
+        Toggle("Garder les anciens regards", "Ceux qui ne ciblent plus le personnage restent en gris sous les autres, jusqu'à la déconnexion.",
+               Cfg.KeepHistory, D.KeepHistory, v =>
                {
                    Cfg.KeepHistory = v;
                    if (!v) plugin.Scanner.ClearHistory();
                });
-        var past = plugin.Scanner.List.Count - plugin.Scanner.ActiveCount;
-        using (ImRaii.Disabled(past == 0))
-            if (Button("##vider", "Vider l'historique", Accent))
-                plugin.Scanner.ClearHistory();
-        ImGui.SameLine();
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextDisabled(past switch { 0 => "Historique vide.", 1 => "1 ancien regard.", _ => $"{past} anciens regards." });
-
-        Section("Masquer le HUD");
-        Toggle("Sans regard", "Le HUD n'apparaît que lorsque quelqu'un cible le personnage.", Cfg.HideWhenEmpty, v => Cfg.HideWhenEmpty = v);
-        Toggle("En combat", null, Cfg.HideInCombat, v => Cfg.HideInCombat = v);
-        Toggle("En instance", "Donjons, raids, défis et autres contenus instanciés.", Cfg.HideInDuty, v => Cfg.HideInDuty = v);
-        ImGui.PushTextWrapPos(0f);
-        ImGui.TextColored(TextDim, "Le HUD s'efface aussi pendant les cinématiques et les chargements.");
-        ImGui.PopTextWrapPos();
+        var past = plugin.Scanner.List.Count - count;
+        Command(past switch { 0 => "Aucun ancien regard", 1 => "1 ancien regard", _ => $"{past} anciens regards" },
+                "Efface les regards passés de la liste.", "Vider", plugin.Scanner.ClearHistory, past > 0);
     }
 
-    // ------------------------------------------------------------ Apparence
-
-    private void Appearance()
+    private void Hud()
     {
-        Section("Apparence");
-        Slider("Opacité du fond", "0 = fond complètement retiré.", Cfg.HudOpacity, 0f, 1f, "%.2f", v => Cfg.HudOpacity = v);
-        Slider("Taille du texte", null, Cfg.FontSize, 12f, 26f, "%.0f px", v => Cfg.FontSize = MathF.Round(v));
-        Toggle("Contour du HUD", "Un fin liseré clair autour du HUD, comme pour le chat de BetterChat.", Cfg.HudBorder, v => Cfg.HudBorder = v);
-        Toggle("Contour sombre autour du texte", "Garde le texte lisible sur le décor quand le fond est transparent.",
-               Cfg.TextOutline, v => Cfg.TextOutline = v);
-        using (ImRaii.Disabled(!Cfg.TextOutline))
-            Slider("Intensité du contour", null, Cfg.OutlineStrength, 0.1f, 1f, "%.2f", v => Cfg.OutlineStrength = v);
-
-        ImGui.Spacing();
-        if (Button("##defaut", "Rétablir l'affichage par défaut", Accent))
-        {
-            var d = new Configuration();
-            Cfg.HudOpacity = d.HudOpacity;
-            Cfg.FontSize = d.FontSize;
-            Cfg.TextOutline = d.TextOutline;
-            Cfg.OutlineStrength = d.OutlineStrength;
-            Cfg.HudBorder = d.HudBorder;
-            Cfg.ShowTime = d.ShowTime;
-            Cfg.MaxRows = d.MaxRows;
-            plugin.Save();
-        }
-    }
-
-    // ------------------------------------------------------------ Petits blocs
-
-    private void Section(string text)
-    {
-        // Titre de rubrique : petites lettres grises, puis un filet.
-        ImGui.Spacing();
-        ImGui.TextColored(TextDim, text.ToLowerInvariant());
-        using (ImRaii.PushColor(ImGuiCol.Separator, Tip.Rule))
-            ImGui.Separator();
-    }
-
-    private void Toggle(string label, string? description, bool value, Action<bool> setter)
-    {
-        var v = value;
-        if (Switch($"##{label}", ref v, Accent))
-        {
-            setter(v);
-            plugin.Save();
-        }
-        ImGui.SameLine(0f, 10f * S);
-        ImGui.BeginGroup();
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(label);
-        if (description != null)
-        {
-            ImGui.PushTextWrapPos(0f);
-            ImGui.TextColored(TextDim, description);
-            ImGui.PopTextWrapPos();
-        }
-        ImGui.EndGroup();
-    }
-
-    private void Slider(string label, string? description, float value, float min, float max, string format, Action<float> setter)
-    {
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(label);
-        if (description != null)
-        {
-            ImGui.SameLine();
-            ImGui.TextDisabled(description);
-        }
-        var v = value;
-        ImGui.SetNextItemWidth(-1);
-        // Le HUD suit le curseur en direct ; le fichier n'est écrit qu'une fois le curseur relâché.
-        if (ImGui.SliderFloat($"##{label}", ref v, min, max, format))
-            setter(v);
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            plugin.Save();
+        HudWindowRows("/bigbrother");
+        Group("Contenu");
+        Toggle("Heure du regard", "L'heure du dernier regard, à droite, à l'opposé du nom.", Cfg.ShowTime, D.ShowTime, v => Cfg.ShowTime = v);
+        Slider("Lignes au maximum", "Au-delà, une dernière ligne indique combien il en reste.", Math.Clamp(Cfg.MaxRows, 1, 60), D.MaxRows,
+               1f, 60f, 1f, "", v => Cfg.MaxRows = (int)MathF.Round(v));
+        Group("Visibilité");
+        Several("Masquer quand", "Plusieurs choix possibles. Le HUD s'efface aussi pendant les cinématiques et les chargements.",
+                ("Sans regard", Cfg.HideWhenEmpty, D.HideWhenEmpty, v => Cfg.HideWhenEmpty = v),
+                ("En combat", Cfg.HideInCombat, D.HideInCombat, v => Cfg.HideInCombat = v),
+                ("En instance", Cfg.HideInDuty, D.HideInDuty, v => Cfg.HideInDuty = v));
     }
 }
